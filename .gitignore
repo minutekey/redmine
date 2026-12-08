@@ -6,7 +6,6 @@
 /.rvmrc
 /.ruby-version
 /.byebug_history
-/config/configuration.yml
 /config/database.yml
 /config/email.yml
 /config/secrets.yml
