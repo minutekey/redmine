@@ -37,11 +37,11 @@ class Minutekey::RequireIssueCategoryTest < ActiveSupport::TestCase
                  WorkflowPermission.find_by(tracker_id: 1, role_id: 1, old_status_id: 1, field_name: 'category_id').rule
   end
 
-  def test_down_should_remove_the_rules
+  def test_down_should_not_delete_rules
     migrate(:up)
-    migrate(:down)
 
-    assert_equal 0, WorkflowPermission.where(field_name: 'category_id', rule: 'required').count
+    assert_raises(ActiveRecord::IrreversibleMigration) { migrate(:down) }
+    assert WorkflowPermission.where(field_name: 'category_id', rule: 'required').exists?
   end
 
   private

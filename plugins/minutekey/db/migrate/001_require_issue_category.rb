@@ -18,7 +18,10 @@ class RequireIssueCategory < ActiveRecord::Migration[7.2]
     end
   end
 
+  # The rules this migration added can't be told apart from ones set in
+  # Administration > Workflow, before or since, so they are left in place
   def down
-    WorkflowPermission.where(field_name: FIELD, rule: 'required').delete_all
+    raise ActiveRecord::IrreversibleMigration,
+          'Remove the Category = Required rules in Administration > Workflow > Fields permissions'
   end
 end
