@@ -878,19 +878,24 @@ $(document).ready(function() {
   }
 
 
-  const $dueDateInput = findInput('Due Date');
   const dueDateFormat = "%Y-%m-%d %H:%M";
 
+  // Changing the status replaces the whole form, so the field is looked up each time
+  function dueDateInput() {
+    return findInput('Due Date');
+  }
+
   function getDueDate() {
-    parseDate($dueDateInput.val(), dueDateFormat)
-      || parseDate($dueDateInput.val(), "%Y-%m-%d %l:%M %p");
+    const value = dueDateInput().val();
+    return parseDate(value, dueDateFormat)
+      || parseDate(value, "%Y-%m-%d %l:%M %p");
   }
 
   function setDueDate(date) {
     if (!date)
-      $dueDateInput.val('');
+      dueDateInput().val('');
     else
-      $dueDateInput.val(formatDate(date, dueDateFormat));
+      dueDateInput().val(formatDate(date, dueDateFormat));
   }
 
   const $statusSelect = findInput('Status', 'select');
