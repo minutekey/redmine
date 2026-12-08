@@ -5,7 +5,7 @@ require 'base64'
 require 'aws-sdk-ssm'
 require 'uri'
 
-module Redmine
+module Minutekey
   module MeruJwtAuth
     class << self
       # Get the SSM parameter name for the public key (workspace-specific)

@@ -1,0 +1,6 @@
+# JWT authentication for the Meru integration
+gem 'jwt', '~> 2.7'
+gem 'aws-sdk-ssm', '~> 1'
+
+# The production image runs `rails server`, and Redmine lists puma only in its test group
+gem 'puma'
