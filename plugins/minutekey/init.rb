@@ -23,4 +23,6 @@ end
   klass.prepend(patch) unless klass.ancestors.include?(patch)
 end
 
-require_relative 'hooks'
+# A development reload rebuilds Redmine's hook registry, so the listener is
+# registered again from here on every reload
+Minutekey::Hooks

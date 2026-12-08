@@ -4,12 +4,14 @@ class Minutekey::MeruSignInTest < Redmine::IntegrationTest
   def setup
     User.current = nil
     @meru_host = 'meru.example.com'
-    @previous_meru_host = ENV['MERU_HOST']
+    # Meru's cookie name (TEST_MERU_SESSION) and URLs come from these
+    @previous_env = ENV.to_h.slice('WORKSPACE', 'MERU_HOST')
+    ENV['WORKSPACE'] = 'test'
     ENV['MERU_HOST'] = @meru_host
   end
 
   def teardown
-    ENV['MERU_HOST'] = @previous_meru_host
+    %w(WORKSPACE MERU_HOST).each { |name| ENV[name] = @previous_env[name] }
   end
 
   def test_login_page_should_redirect_to_meru
