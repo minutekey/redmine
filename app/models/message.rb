@@ -19,6 +19,8 @@
 
 class Message < ApplicationRecord
   include Redmine::SafeAttributes
+  include Redmine::Reaction::Reactable
+
   belongs_to :board
   belongs_to :author, :class_name => 'User'
   acts_as_tree :counter_cache => :replies_count, :order => "#{Message.table_name}.created_on ASC"
@@ -73,6 +75,20 @@ class Message < ApplicationRecord
         user.allowed_to?(:edit_messages, message.project)
       end
   )
+
+  def safe_attributes=(attrs, user=User.current)
+    if attrs.respond_to?(:to_unsafe_hash)
+      attrs = attrs.to_unsafe_hash
+    end
+    return unless attrs.is_a?(Hash)
+
+    attrs = attrs.dup
+    if (b = attrs.delete('board_id')) && safe_attribute?('board_id', user)
+      self.board_id = b if project.boards.where(:id => b).exists?
+    end
+    super
+  end
+
   def visible?(user=User.current)
     !user.nil? && user.allowed_to?(:view_messages, project)
   end

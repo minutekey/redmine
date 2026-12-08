@@ -26,6 +26,16 @@ class TimeEntryTest < ActiveSupport::TestCase
     User.current = nil
   end
 
+  def test_find_with_preloads
+    time_entries = TimeEntry.find_with_preloads([1, 2])
+    assert_equal 2, time_entries.size
+    time_entries.each do |entry|
+      assert entry.association(:project).loaded?
+      assert entry.project.association(:time_entry_activities).loaded?
+      assert entry.association(:user).loaded?
+    end
+  end
+
   def test_visibility_with_permission_to_view_all_time_entries
     user = User.generate!
     role = Role.generate!(:permissions => [:view_time_entries], :time_entries_visibility => 'all')
@@ -175,6 +185,19 @@ class TimeEntryTest < ActiveSupport::TestCase
     end
   end
 
+  def test_should_not_accept_closed_issue
+    set_language_if_valid 'en'
+    with_settings :timelog_accept_closed_issues => '0' do
+      project = Project.find(1)
+      entry = TimeEntry.generate project: project
+      issue = project.issues.to_a.detect(&:closed?)
+      entry.issue = issue
+      assert !entry.save
+      assert entry.errors[:base].present?
+      assert_equal 'Cannot log time on a closed issue', entry.errors[:base].first
+    end
+  end
+
   def test_should_require_spent_on
     with_settings :timelog_accept_future_dates => '0' do
       entry = TimeEntry.find(1)
@@ -245,6 +268,15 @@ class TimeEntryTest < ActiveSupport::TestCase
     entry = TimeEntry.new(:spent_on => Date.today, :hours => 1.0, :user => User.find(1), :project_id => 1, :activity => activity)
     assert entry.invalid?
     assert_include I18n.translate('activerecord.errors.messages.inclusion'), entry.errors[:activity_id]
+  end
+
+  def test_safe_attributes_should_not_allow_to_move_to_a_project_without_log_time_permission
+    # Time tracking is disabled on project 2
+    entry = TimeEntry.generate!(:project_id => 1, :user_id => 2)
+
+    entry.send(:safe_attributes=, {'project_id' => '2'}, User.find(2))
+    assert entry.invalid?
+    assert_include I18n.translate('activerecord.errors.messages.invalid'), entry.errors[:project_id]
   end
 
   def test_spent_on_with_2_digits_year_should_not_be_valid

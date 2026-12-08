@@ -30,27 +30,33 @@ module Redmine
       ('gswin64c' if Redmine::Platform.mswin?) ||
       'gs'
     ).freeze
-    ALLOWED_TYPES = %w(image/bmp image/gif image/jpeg image/png image/webp application/pdf)
+    ALLOWED_TYPES = %w(image/avif image/bmp image/gif image/jpeg image/png image/webp application/pdf)
 
     # Generates a thumbnail for the source image to target
-    def self.generate(source, target, size, is_pdf = false)
+    # TODO: Remove the deprecated _is_pdf parameter in Redmine 7.0
+    def self.generate(source, target, size, _is_pdf = nil)
       return nil unless convert_available?
-      return nil if is_pdf && !gs_available?
 
       unless File.exist?(target)
         # Make sure we only invoke Imagemagick if the file type is allowed
         mime_type = File.open(source) {|f| Marcel::MimeType.for(f)}
         return nil unless ALLOWED_TYPES.include? mime_type
-        return nil if is_pdf && mime_type != "application/pdf"
 
         directory = File.dirname(target)
         FileUtils.mkdir_p directory
+        # Write to a temporary file first so that concurrent requests never
+        # serve a partially written thumbnail
+        extname = File.extname(target)
+        output = File.join(directory, "#{File.basename(target, extname)}.#{Redmine::Utils.random_hex(8)}.tmp#{extname}")
         size_option = "#{size}x#{size}>"
 
-        if is_pdf
-          cmd = "#{shell_quote CONVERT_BIN} #{shell_quote "#{source}[0]"} -thumbnail #{shell_quote size_option} #{shell_quote "png:#{target}"}"
+        if mime_type == 'application/pdf'
+          return nil unless gs_available?
+          return nil unless valid_pdf_magic?(source)
+
+          cmd = "#{shell_quote CONVERT_BIN} #{shell_quote "#{source}[0]"} -thumbnail #{shell_quote size_option} #{shell_quote "png:#{output}"}"
         else
-          cmd = "#{shell_quote CONVERT_BIN} #{shell_quote source} -auto-orient -thumbnail #{shell_quote size_option} #{shell_quote target}"
+          cmd = "#{shell_quote CONVERT_BIN} #{shell_quote source} -auto-orient -thumbnail #{shell_quote size_option} #{shell_quote output}"
         end
 
         pid = nil
@@ -63,10 +69,16 @@ module Redmine
               return nil
             end
           end
+          File.rename(output, target)
         rescue Timeout::Error
-          Process.kill('KILL', pid)
+          if pid
+            Process.kill('KILL', pid)
+            Process.detach(pid)
+          end
           logger.error("Creating thumbnail timed out:\nCommand: #{cmd}")
           return nil
+        ensure
+          FileUtils.rm_f(output)
         end
       end
       target
@@ -96,6 +108,23 @@ module Redmine
       end
       logger.warn("gs binary (#{GS_BIN}) not available") unless @gs_available
       @gs_available
+    end
+
+    # Check PDF magic bytes to make sure the file looks like a PDF, not
+    # PostScript.
+    def self.valid_pdf_magic?(filename)
+      begin
+        magic = File.binread(filename, 8)
+        if magic.start_with?("%PDF-".b) || magic == "\xEF\xBB\xBF%PDF-".b
+          return true
+        end
+
+        logger.error "Source file does not appear be an actual PDF file!"
+      rescue => e
+        logger.error "Could not validate magic file header - #{e.class.name}: #{e.message}"
+      end
+
+      false
     end
 
     def self.logger

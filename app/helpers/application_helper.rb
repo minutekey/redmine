@@ -79,6 +79,10 @@ module ApplicationHelper
     url ? link_to(principal_icon(principal).to_s + name, url, :class => css_classes) : h(name)
   end
 
+  def link_to_mention(user, object, options={})
+    link_to_user(user, only_path: options[:only_path], class: 'user-mention', mention: true)
+  end
+
   # Displays a link to edit group page if current user is admin
   # Otherwise display only the group name
   def link_to_group(group, options={})
@@ -126,9 +130,10 @@ module ApplicationHelper
   # Options:
   # * :text - Link text (default to attachment filename)
   # * :download - Force download (default: false)
+  # * :icon - Sprite icon name
   def link_to_attachment(attachment, options={})
     text = options.delete(:text) || attachment.filename
-    icon = options.fetch(:icon, false)
+    icon = options.delete(:icon)
 
     if options.delete(:download)
       route_method = :download_named_attachment_url
@@ -313,9 +318,11 @@ module ApplicationHelper
           link_to_attachment(
             object,
             :class => ['icon-only', 'icon-download'],
+            :icon => 'download',
             :title => l(:button_download),
             :download => true
-          )
+          ),
+          class: 'attachment-filename'
         )
       else
         object.filename
@@ -346,27 +353,27 @@ module ApplicationHelper
   def thumbnail_tag(attachment)
     thumbnail_size = Setting.thumbnails_size.to_i
     thumbnail_path = thumbnail_path(attachment, :size => thumbnail_size * 2)
-    link_to(
-      image_tag(
-        thumbnail_path,
-        :srcset => "#{thumbnail_path} 2x",
-        :style => "max-width: #{thumbnail_size}px; max-height: #{thumbnail_size}px;",
-        :title => attachment.filename,
-        :alt => attachment.filename,
-        :loading => "lazy"
-      ),
-      attachment_path(
-        attachment
+    tag.div class: 'thumbnail', title: attachment.filename do
+      link_to(
+        image_tag(
+          thumbnail_path,
+          :srcset => "#{thumbnail_path} 2x",
+          :style => "max-width: #{thumbnail_size}px; max-height: #{thumbnail_size}px;",
+          :alt => attachment.filename,
+          :loading => "lazy"
+        ),
+        attachment_path(attachment)
       )
-    )
+    end
   end
 
   def toggle_link(name, id, options={})
+    html_options = options.slice(:class)
     onclick = "$('##{id}').toggle(); "
     onclick << (options[:focus] ? "$('##{options[:focus]}:visible').focus(); " : "this.blur(); ")
     onclick << "$(window).scrollTop($('##{options[:focus]}').position().top); " if options[:scroll]
     onclick << "return false;"
-    link_to(name, "#", :onclick => onclick)
+    link_to(name, "#", html_options.merge(:onclick => onclick))
   end
 
   def link_to_previous_month(year, month, options={})
@@ -415,8 +422,16 @@ module ApplicationHelper
   end
 
   def format_activity_description(text)
-    h(text.to_s.truncate(120).gsub(%r{[\r\n]*<(pre|code)>.*$}m, '...')).
-      gsub(/[\r\n]+/, "<br />").html_safe
+    h(
+      # Limit input to avoid regex performance issues
+      text.to_s.slice(0, 10240)
+      # Abbreviate consecutive quoted lines as '> ...', keeping the first line
+      .gsub(%r{(^>.*?(?:\r?\n))(?:>.*?(?:\r?\n)+)+}m, "\\1> ...\n")
+      # Remove all content following the first <pre> or <code> tag
+      .sub(%r{[\r\n]*<(pre|code)>.*$}m, '')
+      # Truncate the description to a specified length and append '...'
+      .truncate(240)
+    ).gsub(/[\r\n]+/, "<br>").html_safe
   end
 
   def format_version_name(version)
@@ -450,10 +465,7 @@ module ApplicationHelper
     s = +''
     if projects.any?
       ancestors = []
-      original_project = @project
       projects.sort_by(&:lft).each do |project|
-        # set the project environment to please macros.
-        @project = project
         if ancestors.empty? || project.is_descendant_of?(ancestors.last)
           s << "<ul class='projects #{ancestors.empty? ? 'root' : nil}'>\n"
         else
@@ -472,7 +484,6 @@ module ApplicationHelper
         ancestors << project
       end
       s << ("</li></ul>\n" * ancestors.size)
-      @project = original_project
     end
     s.html_safe
   end
@@ -511,6 +522,8 @@ module ApplicationHelper
   def render_flash_messages
     s = +''
     flash.each do |k, v|
+      next unless v.is_a?(String)
+
       s << content_tag('div', notice_icon(k) + v.html_safe, :class => "flash #{k}", :id => "flash_#{k}")
     end
     s.html_safe
@@ -570,7 +583,7 @@ module ApplicationHelper
     s = (+'').html_safe
     build_project_link = lambda do |project, level = 0|
       padding = level * 16
-      text = content_tag('span', project.name, :style => "padding-left:#{padding}px;")
+      text = content_tag('span', project.name, :style => "padding-inline-start:#{padding}px;")
       s << link_to(text, project_path(project, :jump => jump),
                    :title => project.name,
                    :class => (project == selected ? 'selected' : nil))
@@ -674,36 +687,72 @@ module ApplicationHelper
       s << content_tag('option', "<< #{l(:label_me)} >>", :value => User.current.id)
     end
 
-    involved_principals_html = +''
+    involved_principals = []
     # This optgroup is displayed only when editing a single issue
     if @issue.present? && !@issue.new_record?
-      involved_principals = [@issue.author, @issue.prior_assigned_to].uniq.compact
-      involved_principals_html = involved_principals.map do |p|
-        content_tag('option', p.name, value: p.id, disabled: !collection.include?(p))
-      end.join
+      involved_principals =
+        [@issue.author, @issue.prior_assigned_to].uniq.compact.map do |principal|
+          [principal, {:disabled => !collection.include?(principal)}]
+        end
     end
 
-    users_html = +''
-    groups_html = +''
-    collection.sort.each do |element|
-      if option_value_selected?(element, selected) || element.id.to_s == selected
-        selected_attribute = ' selected="selected"'
-      end
-      (element.is_a?(Group) ? groups_html : users_html) <<
-        %(<option value="#{element.id}"#{selected_attribute}>#{h element.name}</option>)
-    end
-    if involved_principals_html.blank? && groups_html.blank?
-      s << users_html
+    users, groups = collection.sort.partition {|principal| principal.is_a?(User)}
+    if involved_principals.blank? && groups.blank?
+      s << principals_option_tags(users, selected)
     else
-      [
-        [l(:label_involved_principals), involved_principals_html],
-        [l(:label_user_plural), users_html],
-        [l(:label_group_plural), groups_html]
-      ].each do |label, options_html|
+      optgroups = [[l(:label_involved_principals), involved_principals]]
+      optgroups.concat(
+        case Setting.assignee_dropdown_display_format.to_s
+        when 'groups_then_users'
+          [
+            [l(:label_group_plural), groups],
+            [l(:label_user_plural), users]
+          ]
+        when 'users_by_group'
+          principal_users_by_group_optgroups_for_select(users, groups)
+        else
+          # Default to 'users_then_groups'
+          [
+            [l(:label_user_plural), users],
+            [l(:label_group_plural), groups]
+          ]
+        end
+      )
+
+      optgroups.each do |label, principals|
+        options_html = principals_option_tags(principals, selected)
         s << %(<optgroup label="#{h(label)}">#{options_html}</optgroup>) if options_html.present?
       end
     end
     s.html_safe
+  end
+
+  # Renders option tags for users and groups, preserving per-option attributes.
+  def principals_option_tags(principals, selected)
+    principals.map do |principal, options|
+      options ||= {}
+      selected_attribute = %( selected="selected") if option_value_selected?(principal, selected) || principal.id.to_s == selected
+      disabled_attribute = %( disabled="disabled") if options[:disabled]
+
+      %(<option value="#{principal.id}"#{selected_attribute}#{disabled_attribute}>#{h principal.name}</option>)
+    end.join
+  end
+
+  # Builds optgroups that list groups first, then each group's users, then ungrouped users.
+  def principal_users_by_group_optgroups_for_select(users, groups)
+    users_by_group_optgroups =
+      groups.filter_map do |group|
+        group_user_ids = group.users.ids
+        group_users = users.select {|user| group_user_ids.include?(user.id)}
+        [group, group_users] if group_users.present?
+      end
+
+    users_by_group_ids = users_by_group_optgroups.flat_map {|_, principals| principals.map(&:id)}.uniq
+    ungrouped_users = users.reject {|user| users_by_group_ids.include?(user.id)}
+
+    [[l(:label_group_plural), groups]] +
+      users_by_group_optgroups.map {|group, principals| [group.name, principals]} +
+      [[l(:label_user_plural), ungrouped_users]]
   end
 
   def option_tag(name, text, value, selected=nil, options={})
@@ -762,7 +811,7 @@ module ApplicationHelper
 
   def to_path_param(path)
     str = path.to_s.split(%r{[/\\]}).select{|p| !p.blank?}.join("/")
-    str.blank? ? nil : str
+    (str.presence)
   end
 
   def reorder_handle(object, options={})
@@ -782,7 +831,7 @@ module ApplicationHelper
   end
 
   def other_formats_links(&)
-    concat('<p class="other-formats">'.html_safe + l(:label_export_to))
+    concat('<p class="other-formats hide-when-print">'.html_safe + l(:label_export_to))
     yield Redmine::Views::OtherFormatsBuilder.new(self)
     concat('</p>'.html_safe)
   end
@@ -871,7 +920,6 @@ module ApplicationHelper
     css << 'has-main-menu' if display_main_menu?(@project)
     css << 'controller-' + controller_name
     css << 'action-' + action_name
-    css << 'avatars-' + (Setting.gravatar_enabled? ? 'on' : 'off')
     if UserPreference::TEXTAREA_FONT_OPTIONS.include?(User.current.pref.textarea_font)
       css << "textarea-#{User.current.pref.textarea_font}"
     end
@@ -892,7 +940,7 @@ module ApplicationHelper
   # * with a String: textilizable(text, options)
   # * with an object and one of its attribute: textilizable(issue, :description, options)
   def textilizable(*args)
-    options = args.last.is_a?(Hash) ? args.pop : {}
+    options = args.extract_options!
     case args.size
     when 1
       obj = options[:object]
@@ -906,8 +954,8 @@ module ApplicationHelper
     end
     return '' if text.blank?
 
-    project = options[:project] || @project || (obj && obj.respond_to?(:project) ? obj.project : nil)
-    @only_path = only_path = options.delete(:only_path) == false ? false : true
+    project = options[:project] || @project || obj.try(:project)
+    @only_path = only_path = options[:only_path] = (options[:only_path] != false)
 
     text = text.dup
     macros = catch_macros(text)
@@ -916,19 +964,29 @@ module ApplicationHelper
       text = h(text)
     else
       formatting = Setting.text_formatting
-      text = Redmine::WikiFormatting.to_html(formatting, text, :object => obj, :attribute => attr)
+      text = Redmine::WikiFormatting.to_html(formatting, text, options.merge(:object => obj, :attribute => attr, :view => self))
     end
 
     @parsed_headings = []
     @heading_anchors = {}
-    @current_section = 0 if options[:edit_section_links]
-
-    parse_sections(text, project, obj, attr, only_path, options)
-    text = parse_non_pre_blocks(text, obj, macros, options) do |txt|
-      [:parse_inline_attachments, :parse_hires_images, :parse_wiki_links, :parse_redmine_links].each do |method_name|
-        send method_name, txt, project, obj, attr, only_path, options
-      end
+    if options[:edit_section_links]
+      @current_section = 0
+      # Output of macros whose headings are not sections of the page (eg. include)
+      # is hidden while parsing sections so that it does not get edit links
+      hidden_macros = @hidden_macros = {}
     end
+
+    begin
+      text = parse_non_pre_blocks(text, obj, macros, options) do |txt|
+        [:parse_wiki_links, :parse_redmine_links].each do |method_name|
+          send method_name, txt, project, obj, attr, only_path, options
+        end
+      end
+      parse_sections(text, project, obj, attr, only_path, options)
+    ensure
+      @hidden_macros = nil if hidden_macros
+    end
+    text = restore_hidden_macros(text, hidden_macros) if hidden_macros
     parse_headings(text, project, obj, attr, only_path, options)
 
     if @parsed_headings.any?
@@ -968,54 +1026,6 @@ module ApplicationHelper
       parsed << "</#{tag}>"
     end
     parsed
-  end
-
-  # add srcset attribute to img tags if filename includes @2x, @3x, etc.
-  # to support hires displays
-  def parse_hires_images(text, project, obj, attr, only_path, options)
-    text.gsub!(/src="([^"]+@(\dx)\.(bmp|gif|jpg|jpe|jpeg|png))"/i) do |m|
-      filename, dpr = $1, $2
-      m + " srcset=\"#{filename} #{dpr}\""
-    end
-  end
-
-  def parse_inline_attachments(text, project, obj, attr, only_path, options)
-    return if options[:inline_attachments] == false
-
-    # when using an image link, try to use an attachment, if possible
-    attachments = options[:attachments] || []
-    if obj.is_a?(Journal)
-      attachments += obj.journalized.attachments if obj.journalized.respond_to?(:attachments)
-    else
-      attachments += obj.attachments if obj.respond_to?(:attachments)
-    end
-    if attachments.present?
-      title_and_alt_re = /\s+(title|alt)="([^"]*)"/i
-
-      text.gsub!(/src="([^\/"]+\.(bmp|gif|jpg|jpe|jpeg|png|webp))"([^>]*)/i) do |m|
-        filename, ext, other_attrs = $1, $2, $3
-
-        # search for the picture in attachments
-        if found = Attachment.latest_attach(attachments, CGI.unescape(filename))
-          image_url = download_named_attachment_url(found, found.filename, :only_path => only_path)
-          desc = found.description.to_s.delete('"')
-
-          # remove title and alt attributes after extracting them
-          title_and_alt = other_attrs.scan(title_and_alt_re).to_h
-          other_attrs.gsub!(title_and_alt_re, '')
-
-          title_and_alt_attrs = if !desc.blank? && title_and_alt['alt'].blank?
-                                  " title=\"#{desc}\" alt=\"#{desc}\""
-                                else
-                                  # restore original title and alt attributes
-                                  " #{title_and_alt.map { |k, v| %[#{k}="#{v}"] }.join(' ')}"
-                                end
-          "src=\"#{image_url}\"#{title_and_alt_attrs} loading=\"lazy\"#{other_attrs}"
-        else
-          m
-        end
-      end
-    end
   end
 
   # Wiki links
@@ -1326,13 +1336,13 @@ module ApplicationHelper
                 link = link_to_project(p, {:only_path => only_path}, :class => 'project')
               end
             when 'user'
-              u = User.visible.find_by("LOWER(login) = :s AND type = 'User'", :s => name.downcase)
+              u = User.visible.find_by_login(name.downcase)
               link = link_to_user(u, :only_path => only_path) if u
             end
           elsif sep == "@"
             name = remove_double_quotes(identifier)
-            u = User.visible.find_by("LOWER(login) = :s AND type = 'User'", :s => name.downcase)
-            link = link_to_user(u, :only_path => only_path, :class => 'user-mention', :mention => true) if u
+            u = User.visible.find_by_login(name.downcase)
+            link = link_to_mention(u, obj, only_path: only_path) if u
           end
         end
         (leading + (link || "#{project_prefix}#{prefix}#{repo_prefix}#{sep}#{identifier}#{comment_suffix}"))
@@ -1379,7 +1389,7 @@ module ApplicationHelper
               <|
               $)
     }x
-  HEADING_RE = /(<h(\d)( [^>]+)?>(.+?)<\/h(\d)>)/i unless const_defined?(:HEADING_RE)
+  HEADING_RE = /(<h(\d)( [^>]+)?>(.+?)<\/h(\d)>)/im unless const_defined?(:HEADING_RE)
 
   def parse_sections(text, project, obj, attr, only_path, options)
     return unless options[:edit_section_links]
@@ -1411,7 +1421,10 @@ module ApplicationHelper
 
     text.gsub!(HEADING_RE) do
       level, attrs, content = $2.to_i, $3, $4
-      item = strip_tags(content).strip
+      # Remove HTML tags using the same sanitizer as strip_tags, without escaping quotes.
+      # Keep quotes literal so sanitize_anchor_name removes them rather than leaving
+      # parts of HTML entities in the anchor (e.g. &#39; becoming 39).
+      item = self.class.full_sanitizer.sanitize(content).strip
       anchor = sanitize_anchor_name(item)
       # used for single-file wiki export
       if options[:wiki_links] == :anchor && (obj.is_a?(WikiContent) ||
@@ -1423,10 +1436,23 @@ module ApplicationHelper
       if idx > 1
         anchor = "#{anchor}-#{idx}"
       end
-      @parsed_headings << [level, anchor, item]
-      "<a name=\"#{anchor}\"></a>\n<h#{level} #{attrs}>#{content}" \
-        "<a href=\"##{anchor}\" class=\"wiki-anchor\">&para;</a></h#{level}>"
+      @parsed_headings << [level, anchor, ERB::Util.html_escape_once(item)]
+      escaped_anchor = ERB::Util.html_escape(anchor)
+      "<a name=\"#{escaped_anchor}\"></a>\n<h#{level} #{attrs}>#{content}" \
+        "<a href=\"##{escaped_anchor}\" class=\"wiki-anchor\">&para;</a></h#{level}>"
     end
+  end
+
+  def wiki_textarea_stimulus_attributes
+    return {} if Setting.text_formatting.blank?
+
+    {
+      controller: 'list-autofill selection-indent table-paste',
+      action: 'beforeinput->list-autofill#handleBeforeInput keydown.tab->selection-indent#run keydown.shift+tab->selection-indent#run paste->table-paste#handlePaste',
+      list_autofill_text_formatting_param: Setting.text_formatting,
+      selection_indent_text_formatting_param: Setting.text_formatting,
+      table_paste_text_formatting_param: Setting.text_formatting
+    }
   end
 
   unless const_defined?(:MACROS_RE)
@@ -1434,7 +1460,7 @@ module ApplicationHelper
                   (!)?                        # escaping
                   (
                   \{\{                        # opening tag
-                  ([\w]+)                     # macro name
+                  (\w+)                       # macro name
                   (\(([^\n\r]*?)\))?          # optional arguments
                   ([\n\r].*?[\n\r])?          # optional block of text
                   \}\}                        # closing tag
@@ -1465,15 +1491,25 @@ module ApplicationHelper
     macros
   end
 
+  HTML_TAG_RE = /<[^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/ unless const_defined?(:HTML_TAG_RE)
+
   # Executes and replaces macros in text
   def inject_macros(text, obj, macros, execute=true, options={})
+    if execute
+      # Macros in HTML tags (eg. in the title of a link) are not executed
+      # because their output would be inserted into attribute values
+      text.gsub!(HTML_TAG_RE) do |tag|
+        inject_macros(tag, obj, macros, false)
+        tag
+      end
+    end
     text.gsub!(MACRO_SUB_RE) do
       all, index = $1, $2.to_i
       orig = macros.delete(index)
       if execute && orig && orig =~ MACROS_RE
         esc, all, macro, args, block = $2, $3, $4.downcase, $6.to_s, $7.try(:strip)
         if esc.nil?
-          h(exec_macro(macro, obj, args, block, options) || all)
+          hide_macro_output(macro) {h(exec_macro(macro, obj, args, block, options) || all)}
         else
           h(all)
         end
@@ -1483,6 +1519,32 @@ module ApplicationHelper
         h(all)
       end
     end
+  end
+
+  HIDDEN_MACRO_RE = /\0\h+\0/ unless const_defined?(:HIDDEN_MACRO_RE)
+
+  # Replaces the output of a macro with a placeholder while sections are parsed,
+  # unless the headings it contains are sections of the page (eg. collapse)
+  def hide_macro_output(macro)
+    hidden_macros = @hidden_macros
+    if hidden_macros.nil? || Redmine::WikiFormatting::Macros.available_macros.dig(macro.to_sym, :sections)
+      return yield
+    end
+
+    # The whole output is hidden, macros nested in this one don't need to be
+    @hidden_macros = nil
+    # A random placeholder cannot be written in the text to get the output
+    # of a hidden macro restored elsewhere
+    placeholder = "\0#{Redmine::Utils.random_hex(16)}\0"
+    hidden_macros[placeholder] = yield.to_str
+    placeholder
+  ensure
+    @hidden_macros = hidden_macros
+  end
+
+  # Puts back the output of the macros hidden by hide_macro_output
+  def restore_hidden_macros(text, outputs)
+    text.gsub(HIDDEN_MACRO_RE) {|placeholder| outputs[placeholder] || placeholder}
   end
 
   TOC_RE = /<p>\{\{((<|&lt;)|(>|&gt;))?toc\}\}<\/p>/i unless const_defined?(:TOC_RE)
@@ -1511,7 +1573,7 @@ module ApplicationHelper
           elsif started
             out << '</li><li>'
           end
-          out << "<a href=\"##{anchor}\">#{item}</a>"
+          out << "<a href=\"##{ERB::Util.html_escape(anchor)}\">#{item}</a>"
           current = level
           started = true
         end
@@ -1551,13 +1613,6 @@ module ApplicationHelper
     fields_for(*args, &)
   end
 
-  def form_tag_html(html_options)
-    # Set a randomized name attribute on all form fields by default
-    # as a workaround to https://bugzilla.mozilla.org/show_bug.cgi?id=1279253
-    html_options['name'] ||= "#{html_options['id'] || 'form'}-#{SecureRandom.hex(4)}"
-    super
-  end
-
   # Render the error messages for the given objects
   def error_messages_for(*objects)
     objects = objects.filter_map {|o| o.is_a?(String) ? instance_variable_get(:"@#{o}") : o}
@@ -1590,6 +1645,16 @@ module ApplicationHelper
     link_to sprite_icon('del', button_name), url, options
   end
 
+  def remove_link(url, options={})
+    options = {
+      :method => :delete,
+      :data => {:confirm => l(:text_are_you_sure)},
+      :class => 'icon icon-link-break'
+    }.merge(options)
+
+    link_to sprite_icon('link-break', l(:button_remove)), url, options
+  end
+
   def link_to_function(name, function, html_options={})
     content_tag(:a, name, {:href => '#', :onclick => "#{function}; return false;"}.merge(html_options))
   end
@@ -1600,7 +1665,7 @@ module ApplicationHelper
 
   # Helper to render JSON in views
   def raw_json(arg)
-    arg.to_json.to_s.gsub('/', '\/').html_safe
+    arg.to_json.gsub('/', '\/').html_safe
   end
 
   def back_url_hidden_field_tag
@@ -1674,11 +1739,6 @@ module ApplicationHelper
         javascript_include_tag('context_menu') +
           stylesheet_link_tag('context_menu')
       end
-      if l(:direction) == 'rtl'
-        content_for :header_tags do
-          stylesheet_link_tag('context_menu_rtl')
-        end
-      end
       @context_menu_included = true
     end
     nil
@@ -1725,7 +1785,8 @@ module ApplicationHelper
   #   stylesheet_link_tag('styles', :plugin => 'foo) # => picks styles.css from plugin's assets
   #
   def stylesheet_link_tag(*sources)
-    options = sources.last.is_a?(Hash) ? sources.pop : {}
+    # option keys is converted to a string in Propshaft::Helper.
+    options = sources.last.is_a?(Hash) ? sources.pop.symbolize_keys : {}
     plugin = options.delete(:plugin)
     sources = sources.map do |source|
       if plugin
@@ -1759,7 +1820,8 @@ module ApplicationHelper
   #   javascript_include_tag('scripts', :plugin => 'foo) # => picks scripts.js from plugin's assets
   #
   def javascript_include_tag(*sources)
-    options = sources.last.is_a?(Hash) ? sources.pop : {}
+    # option keys is converted to a string in Propshaft::Helper.
+    options = sources.last.is_a?(Hash) ? sources.pop.symbolize_keys : {}
     if plugin = options.delete(:plugin)
       sources = sources.map do |source|
         if plugin
@@ -1793,12 +1855,9 @@ module ApplicationHelper
     tags = javascript_include_tag(
       'jquery-3.7.1-ui-1.13.3',
       'rails-ujs',
-      'tribute-5.1.3.min',
-      'tablesort-5.2.1.min.js',
-      'tablesort-5.2.1.number.min.js',
-      'application',
-      'responsive'
+      'tribute-5.1.3.min'
     )
+    tags << javascript_include_tag('application-legacy', 'responsive')
     unless User.current.pref.warn_on_leaving_unsaved == '0'
       warn_text = escape_javascript(l(:text_warn_on_leaving_unsaved))
       tags <<
@@ -1896,18 +1955,12 @@ module ApplicationHelper
     end
   end
 
-  def render_if_exist(options = {}, locals = {}, &)
-    # Remove test_render_if_exist_should_be_render_partial and test_render_if_exist_should_be_render_nil
-    # along with this method in Redmine 7.0
-    Rails.application.deprecators[:redmine].warn 'ApplicationHelper#render_if_exist is deprecated and will be removed in Redmine 7.0.'
-
-    if options[:partial]
-      if lookup_context.exists?(options[:partial], lookup_context.prefixes, true)
-        render(options, locals, &)
-      end
-    else
-      render(options, locals, &)
-    end
+  def heads_for_i18n
+    javascript_tag(
+      "rm = window.rm || {};" \
+      "rm.I18n = rm.I18n || {};" \
+      "rm.I18n = Object.freeze({buttonCopy: '#{l(:button_copy)}'});"
+    )
   end
 
   def heads_for_auto_complete(project)
@@ -1926,11 +1979,10 @@ module ApplicationHelper
   end
 
   def copy_object_url_link(url)
-    link_to_function(
-      sprite_icon('copy-link', l(:button_copy_link)), 'copyTextToClipboard(this);',
-      class: 'icon icon-copy-link',
-      data: {'clipboard-text' => url}
-    )
+    link_to sprite_icon('copy-link', l(:button_copy_link)),
+            '#',
+            class: 'icon icon-copy-link',
+            data: {clipboard_text: url, controller: 'clipboard', action: 'clipboard#copyText'}
   end
 
   private

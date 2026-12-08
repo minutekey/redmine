@@ -22,6 +22,7 @@ module Redmine
     def self.prepare
       ApplicationRecord.include Redmine::Acts::Positioned
       ApplicationRecord.include Redmine::Acts::Mentionable
+      ApplicationRecord.include Redmine::Acts::Webhookable
       ApplicationRecord.include Redmine::I18n
 
       Scm::Base.add "Subversion"
@@ -49,12 +50,16 @@ module Redmine
         map.permission :manage_public_queries, {:queries => [:new, :create, :edit, :update, :destroy]}, :require => :member
         map.permission :save_queries, {:queries => [:new, :create, :edit, :update, :destroy]}, :require => :loggedin
 
+        # Webhooks
+        map.permission :use_webhooks, {}, :require => :member
+
         map.project_module :issue_tracking do |map|
           # Issues
           map.permission :view_issues, {:issues => [:index, :show, :issue_tab],
                                         :auto_complete => [:issues],
                                         :context_menus => [:issues],
                                         :versions => [:index, :show, :status_by],
+                                        :issue_categories => [:index, :show],
                                         :journals => [:index, :diff],
                                         :queries => :index,
                                         :reports => [:issue_report, :issue_report_details]},
@@ -176,6 +181,10 @@ module Redmine
         menu.push :login, :signin_path, :if => Proc.new {!User.current.logged?}
         menu.push :register, :register_path,
                   :if => Proc.new {!User.current.logged? && Setting.self_registration?}
+        menu.push :my_profile, {:controller => 'users', :action => 'show', :id => 'current'},
+                  :if => Proc.new {User.current.logged?},
+                  :caption => :label_profile,
+                  :first => true
         menu.push :my_account, {:controller => 'my', :action => 'account'},
                   :if => Proc.new {User.current.logged?}
         menu.push :logout, :signout_path, :html => {:method => 'post'},
@@ -280,6 +289,15 @@ module Redmine
                   {:controller => 'auth_sources', :action => 'index'},
                   :icon => 'server-authentication',
                   :html => {:class => 'icon icon-server-authentication'}
+        menu.push :applications, {:controller => 'oauth2_applications', :action => 'index'},
+                  :if => Proc.new { Setting.rest_api_enabled? },
+                  :caption => :'doorkeeper.layouts.admin.nav.applications',
+                  :icon => 'apps',
+                  :html => {:class => 'icon icon-applications'}
+        menu.push :webhooks, {:controller => 'admin', :action => 'webhooks'},
+                  :caption => :label_webhook_plural,
+                  :icon => 'webhook',
+                  :html => {:class => 'icon icon-webhook'}
         menu.push :plugins, {:controller => 'admin', :action => 'plugins'},
                   :last => true,
                   :icon => 'plugins',
@@ -408,9 +426,7 @@ module Redmine
 
       WikiFormatting.map do |format|
         format.register :textile
-        if Object.const_defined?(:CommonMarker)
-          format.register :common_mark, label: 'CommonMark Markdown (GitHub Flavored)'
-        end
+        format.register :common_mark, label: 'CommonMark Markdown (GitHub Flavored)'
       end
 
       ActionView::Template.register_template_handler :rsb, Views::ApiTemplateHandler
