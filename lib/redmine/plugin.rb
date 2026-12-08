@@ -250,7 +250,7 @@ module Redmine
               )
             end
           elsif req.is_a?(Range)
-            unless compare_versions(req.first, current) <= 0 && compare_versions(req.last, current) >= 0
+            unless compare_versions(req.first, current) <= 0 && compare_versions(req.last, current) >= 0  # rubocop:disable Style/ComparableBetween
               raise PluginRequirementError.new(
                 "#{id} plugin requires a Redmine version between #{req.first} " \
                 "and #{req.last} but current is #{current.join('.')}"
@@ -406,8 +406,8 @@ module Redmine
     #   Meeting.find_events('scrums', User.current, 5.days.ago, Date.today, :project => foo) # events for project foo only
     #
     # Note that :view_scrums permission is required to view these events in the activity view.
-    def activity_provider(*args)
-      Redmine::Activity.register(*args)
+    def activity_provider(*)
+      Redmine::Activity.register(*)
     end
 
     # Registers a wiki formatter.
@@ -423,8 +423,8 @@ module Redmine
     # Examples:
     #   wiki_format_provider(:custom_formatter, CustomFormatter, :label => "My custom formatter")
     #
-    def wiki_format_provider(name, *args)
-      Redmine::WikiFormatting.register(name, *args)
+    def wiki_format_provider(name, *)
+      Redmine::WikiFormatting.register(name, *)
     end
 
     # Register plugin models that use acts_as_attachable.
@@ -544,6 +544,16 @@ module Redmine
         def current_version(plugin = current_plugin)
           get_all_versions(plugin).last || 0
         end
+
+        # Discards the cached versions of the given plugin, or of all plugins if
+        # no plugin is given, so that they are reloaded from the database
+        def clear_cached_versions(plugin = nil)
+          if plugin
+            @all_versions&.delete(plugin.id.to_s)
+          else
+            @all_versions = nil
+          end
+        end
       end
 
       def load_migrated
@@ -552,6 +562,7 @@ module Redmine
 
       def record_version_state_after_migrating(version)
         super(version.to_s + "-" + current_plugin.id.to_s)
+        self.class.clear_cached_versions(current_plugin)
       end
     end
   end

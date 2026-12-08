@@ -38,12 +38,21 @@ class EmailAddress < ApplicationRecord
 
   normalizes :address, with: lambda { |address|
     normalized_address = address.to_s.strip
+    # An address that is longer than the limit as entered is invalid.
+    # Leave it to the length validation without converting it.
+    return normalized_address if normalized_address.length > User::MAIL_LENGTH_LIMIT
+
     local_part, _at, domain = normalized_address.partition('@')
     if domain.present?
       # Convert internationalized domain name (IDN) to Punycode
       # e.g. 'marie@société.example' => 'marie@xn--socit-esab.example'
-      ascii_domain = Addressable::IDNA.to_ascii(domain)
-      normalized_address = "#{local_part}@#{ascii_domain}"
+      begin
+        ascii_domain = Addressable::IDNA.to_ascii(domain)
+        normalized_address = "#{local_part}@#{ascii_domain}"
+      rescue Addressable::IDNA::PunycodeBigOutput
+        # The domain has a label that is too long to convert. Leave the
+        # address as it is, so that the validation rejects it.
+      end
     end
     normalized_address
   }
@@ -139,12 +148,12 @@ class EmailAddress < ApplicationRecord
   end
 
   # Delete all outstanding password reset tokens on email change.
+  # Delete the autologin and session tokens as well to prohibit session leakage.
   # This helps to keep the account secure in case the associated email account
   # was compromised.
   def destroy_tokens
     if saved_change_to_address? || destroyed?
-      tokens = ['recovery']
-      Token.where(:user_id => user_id, :action => tokens).delete_all
+      user&.delete_login_tokens
     end
   end
 

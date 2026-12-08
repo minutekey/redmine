@@ -27,6 +27,7 @@ class AccountControllerTest < Redmine::ControllerTest
   def test_get_login
     get :login
     assert_response :success
+    assert_includes @response.headers['Cache-Control'], 'no-store'
 
     assert_select 'input[name=username][autocomplete=username]'
     assert_select 'input[name=password][autocomplete=current-password]'
@@ -288,9 +289,19 @@ class AccountControllerTest < Redmine::ControllerTest
     with_settings :self_registration => '3' do
       get :register
       assert_response :success
+      assert_includes @response.headers['Cache-Control'], 'no-store'
 
       assert_select 'input[name=?]', 'user[password]'
       assert_select 'input[name=?]', 'user[password_confirmation]'
+    end
+  end
+
+  def test_get_register_should_show_lastname_before_firstname_when_user_format_requires_it
+    with_settings :self_registration => '3', :user_format => 'lastname_firstname' do
+      get :register
+      assert_response :success
+
+      assert_operator @response.body.index('id="user_lastname"'), :<, @response.body.index('id="user_firstname"')
     end
   end
 
@@ -344,7 +355,7 @@ class AccountControllerTest < Redmine::ControllerTest
         )
         assert_redirected_to '/my/account'
       end
-      user = User.order('id DESC').first
+      user = User.order(id: :desc).first
       assert_equal 'register', user.login
       assert_equal 'John', user.firstname
       assert_equal 'Doe', user.lastname
@@ -352,6 +363,27 @@ class AccountControllerTest < Redmine::ControllerTest
       assert user.check_password?('secret123')
       assert user.active?
     end
+  end
+
+  def test_post_register_with_failure
+    post(
+      :register,
+      :params => {
+        :user => {
+          :login => 'register',
+          :password => 'secret123',
+          :password_confirmation => 'secret1234567890',
+          :firstname => 'John',
+          :lastname => 'Doe',
+          :mail => 'register@example.com'
+        }
+      }
+    )
+
+    assert_response :success
+    assert_includes @response.headers['Cache-Control'], 'no-store'
+
+    assert_select_error /Password doesn't match confirmation/i
   end
 
   def test_post_register_with_registration_off_should_redirect
@@ -419,7 +451,7 @@ class AccountControllerTest < Redmine::ControllerTest
         assert_redirected_to '/login'
       end
     end
-    token = Token.order('id DESC').first
+    token = Token.order(id: :desc).first
     assert_equal User.find(2), token.user
     assert_equal 'recovery', token.action
 
@@ -464,45 +496,123 @@ class AccountControllerTest < Redmine::ControllerTest
     assert_equal ['anotherAddress@foo.bar'], mail.to
   end
 
-  def test_lost_password_for_unknown_user_should_fail
+  def test_lost_password_for_unknown_user_should_not_reveal_account_state
     Token.delete_all
     assert_no_difference 'Token.count' do
-      post(
-        :lost_password,
-        :params => {
-          :mail => 'invalid@somenet.foo'
-        }
-      )
-      assert_response :success
-      assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+      assert_no_difference 'ActionMailer::Base.deliveries.size' do
+        post(
+          :lost_password,
+          :params => {
+            :mail => 'invalid@somenet.foo'
+          }
+        )
+      end
     end
+    assert_redirected_to '/login'
+    assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+    assert_nil flash[:error]
   end
 
-  def test_lost_password_for_non_active_user_should_fail
+  def test_lost_password_for_locked_user_should_not_reveal_account_state
     Token.delete_all
     assert User.find(2).lock!
     assert_no_difference 'Token.count' do
-      post(
-        :lost_password,
-        :params => {
-          :mail => 'JSmith@somenet.foo'
-        }
-      )
-      assert_redirected_to '/account/lost_password'
+      assert_no_difference 'ActionMailer::Base.deliveries.size' do
+        post(
+          :lost_password,
+          :params => {
+            :mail => 'JSmith@somenet.foo'
+          }
+        )
+      end
+    end
+    assert_redirected_to '/login'
+    assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+    assert_nil flash[:error]
+  end
+
+  def test_lost_password_for_registered_user_should_not_reveal_account_state
+    Token.delete_all
+    assert User.find(2).register!
+    with_settings :self_registration => '2' do
+      assert_no_difference 'Token.count' do
+        assert_no_difference 'ActionMailer::Base.deliveries.size' do
+          post(
+            :lost_password,
+            :params => {
+              :mail => 'JSmith@somenet.foo'
+            }
+          )
+        end
+      end
+    end
+    assert_redirected_to '/login'
+    assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+    assert_nil flash[:error]
+    assert_nil session[:registered_user_id]
+  end
+
+  def test_lost_password_for_registered_user_with_email_activation_should_send_an_activation_email
+    Token.delete_all
+    ActionMailer::Base.deliveries.clear
+    assert User.find(2).register!
+    with_settings :self_registration => '1' do
+      assert_difference 'Token.count' do
+        assert_difference 'ActionMailer::Base.deliveries.size' do
+          post(
+            :lost_password,
+            :params => {
+              :mail => 'JSmith@somenet.foo'
+            }
+          )
+        end
+      end
+    end
+    assert_redirected_to '/login'
+    assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+    assert_nil flash[:error]
+    assert_nil session[:registered_user_id]
+
+    token = Token.order(id: :desc).first
+    assert_equal User.find(2), token.user
+    assert_equal 'register', token.action
+    assert_equal ['jsmith@somenet.foo'], ActionMailer::Base.deliveries.last.to
+    assert_select_email do
+      assert_select "a[href=?]", "http://localhost:3000/account/activate?token=#{token.value}"
     end
   end
 
-  def test_lost_password_for_user_who_cannot_change_password_should_fail
+  def test_lost_password_for_user_who_cannot_change_password_should_not_reveal_account_state
+    Token.delete_all
     User.any_instance.stubs(:change_password_allowed?).returns(false)
     assert_no_difference 'Token.count' do
+      assert_no_difference 'ActionMailer::Base.deliveries.size' do
+        post(
+          :lost_password,
+          :params => {
+            :mail => 'JSmith@somenet.foo'
+          }
+        )
+      end
+    end
+    assert_redirected_to '/login'
+    assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+    assert_nil flash[:error]
+  end
+
+  def test_lost_password_should_not_reveal_account_state_when_the_token_cannot_be_saved
+    Token.any_instance.stubs(:save).returns(false)
+    assert_no_difference 'ActionMailer::Base.deliveries.size' do
       post(
         :lost_password,
         :params => {
           :mail => 'JSmith@somenet.foo'
         }
       )
-      assert_response :success
     end
+    assert_redirected_to '/login'
+    assert_equal I18n.t(:notice_account_lost_email_sent), flash[:notice]
+    assert_nil flash[:error]
   end
 
   def test_get_lost_password_with_token_should_redirect_with_token_in_session
@@ -521,6 +631,7 @@ class AccountControllerTest < Redmine::ControllerTest
 
     get :lost_password
     assert_response :success
+    assert_includes @response.headers['Cache-Control'], 'no-store'
 
     assert_select 'input[type=hidden][name=token][value=?]', token.value
   end
@@ -546,7 +657,9 @@ class AccountControllerTest < Redmine::ControllerTest
     user.reload
     assert user.check_password?('newpass123')
     assert_nil Token.find_by_id(token.id), "Token was not deleted"
-    assert_not_nil ActionMailer::Base.deliveries.last
+    mail = ActionMailer::Base.deliveries.last
+    assert_not_nil mail
+    assert_mail_body_match '0.0.0.0', mail
     assert_select_email do
       assert_select 'a[href^=?]', 'http://localhost:3000/my/password', :text => 'Change password'
     end
@@ -598,6 +711,30 @@ class AccountControllerTest < Redmine::ControllerTest
         :new_password_confirmation => 'originalpassword'
       }
     )
+    assert_response :success
+    assert_not_nil Token.find_by_id(token.id), "Token was deleted"
+
+    assert_select '.flash', :text => /The new password must be different/
+    assert_select 'input[type=hidden][name=token][value=?]', token.value
+  end
+
+  def test_post_lost_password_with_token_should_not_accept_same_password_if_password_expired
+    user = User.find(2)
+    user.password = "originalpassword"
+    user.save!
+    user.update_column(:passwd_changed_on, 14.days.ago)
+    token = Token.create!(:action => 'recovery', :user => user)
+    with_settings :password_max_age => 7 do
+      post(
+        :lost_password,
+        :params => {
+          :token => token.value,
+          :new_password => 'originalpassword',
+          :new_password_confirmation => 'originalpassword'
+        }
+      )
+      assert user.reload.must_change_password?, "Password expiry was reset"
+    end
     assert_response :success
     assert_not_nil Token.find_by_id(token.id), "Token was deleted"
 
@@ -666,6 +803,12 @@ class AccountControllerTest < Redmine::ControllerTest
     assert_equal '/admin', @controller.send(:validate_back_url, 'http://dlopper:foo@example.com/admin')
     assert_equal '/issues?query_id=1#top', @controller.send(:validate_back_url, 'http://example.com/issues?query_id=1#top')
     assert_equal false, @controller.send(:validate_back_url, 'http://invalid.example.com/issues')
+    assert_equal false, @controller.send(:validate_back_url, '/\\invalid.example.com/issues')
+    assert_equal false, @controller.send(:validate_back_url, "/\t/invalid.example.com/issues")
+    assert_equal false, @controller.send(:validate_back_url, "/\n/invalid.example.com/issues")
+    assert_equal '/%5Cissues', @controller.send(:validate_back_url, '/%5Cissues')
+    assert_equal false, @controller.send(:validate_back_url, ['/admin'])
+    assert_equal false, @controller.send(:validate_back_url, ActionController::Parameters.new('a' => '/admin'))
   end
 
   def test_validate_back_url_with_port

@@ -272,6 +272,31 @@ class QueryTest < ActiveSupport::TestCase
     assert_equal 2, issues.first.id
   end
 
+  def test_operator_is_on_hour
+    Issue.where(:id => 2).update_all("estimated_hours = 171.2")
+    query = IssueQuery.new(:name => '_')
+    query.add_filter('estimated_hours', '=', ['171:12'])
+    issues = find_issues_with_query(query)
+    assert_equal 1, issues.size
+    assert_equal 2, issues.first.id
+  end
+
+  def test_hour_filter_should_not_accept_non_hour_values
+    query = IssueQuery.new(:name => '_')
+    query.add_filter('estimated_hours', '=', ['invalid'])
+
+    assert query.has_filter?('estimated_hours')
+    assert !query.valid?
+  end
+
+  def test_hour_filter_should_not_accept_partially_invalid_hour_values
+    query = IssueQuery.new(:name => '_')
+    query.add_filter('estimated_hours', '><', ['1:00', ''])
+
+    assert query.has_filter?('estimated_hours')
+    assert !query.valid?
+  end
+
   def test_operator_is_on_issue_id_should_accept_comma_separated_values
     query = IssueQuery.new(:name => '_')
     query.add_filter("issue_id", '=', ['1,3'])
@@ -450,6 +475,13 @@ class QueryTest < ActiveSupport::TestCase
     find_issues_with_query(query)
   end
 
+  def test_operator_greater_than_a_hour
+    query = IssueQuery.new(:project => Project.find(1), :name => '_')
+    query.add_filter('estimated_hours', '>=', ['40:30'])
+    assert query.statement.include?("#{Issue.table_name}.estimated_hours >= 40.5")
+    find_issues_with_query(query)
+  end
+
   def test_operator_greater_than_on_int_custom_field
     f = IssueCustomField.create!(:name => 'filter', :field_format => 'int', :is_filter => true, :is_for_all => true, :trackers => Tracker.all)
     CustomValue.create!(:custom_field => f, :customized => Issue.find(1), :value => '7')
@@ -623,7 +655,7 @@ class QueryTest < ActiveSupport::TestCase
     query.add_filter('due_date', '><t+', ['15'])
     issues = find_issues_with_query(query)
     assert !issues.empty?
-    issues.each {|issue| assert(issue.due_date >= Date.today && issue.due_date <= (Date.today + 15))}
+    issues.each {|issue| assert(issue.due_date.between?(Date.today, (Date.today + 15)))}
   end
 
   def test_operator_less_than_ago
@@ -641,7 +673,7 @@ class QueryTest < ActiveSupport::TestCase
     query.add_filter('due_date', '><t-', ['3'])
     issues = find_issues_with_query(query)
     assert !issues.empty?
-    issues.each {|issue| assert(issue.due_date >= (Date.today - 3) && issue.due_date <= Date.today)}
+    issues.each {|issue| assert(issue.due_date.between?((Date.today - 3), Date.today))}
   end
 
   def test_operator_more_than_ago
@@ -737,6 +769,15 @@ class QueryTest < ActiveSupport::TestCase
     query.add_filter('subject', '!~', ['cdeF'])
     result = find_issues_with_query(query)
     assert_not_include issue, result
+  end
+
+  def test_operator_does_not_contain_on_text_custom_field
+    query = IssueQuery.new(:name => '_')
+    query.filters = {"cf_2" => {:operator => '!~', :values => ['125']}}
+    result = find_issues_with_query(query)
+    # "cf_2" (Searchable field) custom field's available trackers are only 1:Bug and 3:Support request.
+    # 8(Issue.visible.where(tracker: [1,3])) - 2(contain "125") = 6(not contain "125")
+    assert_equal 6, result.size
   end
 
   def test_operator_contains_any_of
@@ -1671,6 +1712,86 @@ class QueryTest < ActiveSupport::TestCase
     assert_equal [issue.id], issues.map(&:id).sort
   end
 
+  def test_available_filters_should_include_chained_custom_field_according_to_user_visibility
+    field = IssueCustomField.generate!(:field_format => 'user', :is_filter => true)
+    visible_attr = UserCustomField.generate!(:is_filter => true, :visible => true)
+    hidden_attr = UserCustomField.generate!(:is_filter => true, :visible => false)
+
+    [User.anonymous, User.find(3)].each do |user|
+      with_current_user user do
+        filter_names = IssueQuery.new.available_filters.keys
+        assert_include "cf_#{field.id}.cf_#{visible_attr.id}", filter_names
+        assert_not_include "cf_#{field.id}.cf_#{hidden_attr.id}", filter_names
+      end
+    end
+    with_current_user User.find(1) do
+      assert_include "cf_#{field.id}.cf_#{hidden_attr.id}", IssueQuery.new.available_filters.keys
+    end
+  end
+
+  def test_filter_on_hidden_chained_custom_field_should_be_ignored
+    field = IssueCustomField.generate!(:field_format => 'user', :is_filter => true)
+    attr = UserCustomField.generate!(:is_filter => true, :visible => false)
+    CustomValue.create!(:custom_field => attr, :customized => User.find(2), :value => 'secret')
+    issue = Issue.generate!(:project_id => 1, :tracker_id => 1, :custom_field_values => {field.id.to_s => '2'})
+
+    with_current_user User.anonymous do
+      query = IssueQuery.new(:name => '_')
+      query.filters = {"cf_#{field.id}.cf_#{attr.id}" => {:operator => '!', :values => ['secret']}}
+      assert_include issue, find_issues_with_query(query)
+    end
+  end
+
+  def test_filter_on_custom_field_of_version_custom_field_should_respect_visibility_by_project
+    field = IssueCustomField.generate!(:field_format => 'version', :is_filter => true, :visible => false, :role_ids => [1])
+    attr = VersionCustomField.generate!(:field_format => 'string', :is_filter => true)
+    CustomValue.create!(:custom_field => attr, :customized => Version.find(2), :value => 'ABC')
+    CustomValue.create!(:custom_field => attr, :customized => Version.find(5), :value => 'ABC')
+    issue = Issue.generate!(:project_id => 1, :tracker_id => 1, :custom_field_values => {field.id.to_s => '2'})
+    # Admin author, so that the value is kept for the role restricted field
+    other_issue = Issue.generate!(:project_id => 2, :tracker_id => 1, :author_id => 1, :custom_field_values => {field.id.to_s => '5'})
+    assert_equal '5', other_issue.reload.custom_field_value(field)
+
+    # Manager (role 1) in project 1, Developer in project 2
+    with_current_user User.find(2) do
+      query = IssueQuery.new(:name => '_')
+      query.filters = {"cf_#{field.id}.cf_#{attr.id}" => {:operator => '=', :values => ['ABC']}}
+      assert_equal [issue.id], find_issues_with_query(query).map(&:id)
+    end
+  end
+
+  def test_filter_on_custom_field_of_version_custom_field_should_respect_chained_visibility_by_project
+    field = IssueCustomField.generate!(:field_format => 'version', :is_filter => true)
+    attr = VersionCustomField.generate!(:field_format => 'string', :is_filter => true, :visible => false, :role_ids => [1])
+    CustomValue.create!(:custom_field => attr, :customized => Version.find(2), :value => 'ABC')
+    CustomValue.create!(:custom_field => attr, :customized => Version.find(5), :value => 'ABC')
+    issue = Issue.generate!(:project_id => 1, :tracker_id => 1, :custom_field_values => {field.id.to_s => '2'})
+    Issue.generate!(:project_id => 2, :tracker_id => 1, :custom_field_values => {field.id.to_s => '5'})
+
+    # Manager (role 1) in project 1, Developer in project 2
+    with_current_user User.find(2) do
+      query = IssueQuery.new(:name => '_')
+      query.filters = {"cf_#{field.id}.cf_#{attr.id}" => {:operator => '=', :values => ['ABC']}}
+      assert_equal [issue.id], find_issues_with_query(query).map(&:id)
+    end
+  end
+
+  def test_filter_on_attribute_of_version_custom_field_should_respect_visibility_by_project
+    field = IssueCustomField.generate!(:field_format => 'version', :is_filter => true, :visible => false, :role_ids => [1])
+    issue = Issue.generate!(:project_id => 1, :tracker_id => 1, :custom_field_values => {field.id.to_s => '2'})
+    # Admin author, so that the value is kept for the role restricted field
+    other_issue = Issue.generate!(:project_id => 2, :tracker_id => 1, :author_id => 1, :custom_field_values => {field.id.to_s => '7'})
+    assert_equal '7', other_issue.reload.custom_field_value(field)
+    Version.find(7).update_column :effective_date, Version.find(2).effective_date
+
+    # Manager (role 1) in project 1, Developer in project 2
+    with_current_user User.find(2) do
+      query = IssueQuery.new(:name => '_')
+      query.filters = {"cf_#{field.id}.due_date" => {:operator => '=', :values => [Version.find(2).effective_date.to_s]}}
+      assert_equal [issue.id], find_issues_with_query(query).map(&:id)
+    end
+  end
+
   def test_filter_on_relations_with_a_specific_issue
     IssueRelation.delete_all
     IssueRelation.create!(:relation_type => "relates", :issue_from => Issue.find(1), :issue_to => Issue.find(2))
@@ -2107,7 +2228,7 @@ class QueryTest < ActiveSupport::TestCase
 
   def test_custom_field_columns_should_be_inline
     q = IssueQuery.new
-    columns = q.available_columns.select {|column| column.is_a? QueryCustomFieldColumn}
+    columns = q.available_columns.grep(QueryCustomFieldColumn)
     assert columns.any?
     assert_nil columns.detect {|column| !column.inline?}
   end
@@ -2326,7 +2447,7 @@ class QueryTest < ActiveSupport::TestCase
     values =
       issues.filter_map do |i|
         begin
-          Kernel.Float(i.custom_value_for(c.custom_field).to_s)
+          Kernel.Float(i.custom_value_for(c.custom_field).to_s, exception: false)
         rescue
           nil
         end
@@ -2444,7 +2565,7 @@ class QueryTest < ActiveSupport::TestCase
     cf_pos1 = ProjectCustomField.generate!(:position => 1, :is_for_all => true, :field_format => 'float')
     cf_pos2 = ProjectCustomField.generate!(:position => 2, :is_for_all => true, :field_format => 'int')
     q = ProjectQuery.new
-    custom_field_columns = q.available_totalable_columns.select{|column| column.is_a?(QueryCustomFieldColumn)}
+    custom_field_columns = q.available_totalable_columns.grep(QueryCustomFieldColumn)
     assert_equal [cf_pos1, cf_pos2, cf_pos3, cf_pos4], custom_field_columns.collect(&:custom_field)
 
     IssueCustomField.delete_all
@@ -2453,7 +2574,7 @@ class QueryTest < ActiveSupport::TestCase
     cf_pos1 = IssueCustomField.generate!(:position => 1, :is_for_all => true, :field_format => 'float')
     cf_pos2 = IssueCustomField.generate!(:position => 2, :is_for_all => true, :field_format => 'int')
     q = IssueQuery.new
-    custom_field_columns = q.available_totalable_columns.select{|column| column.is_a?(QueryCustomFieldColumn)}
+    custom_field_columns = q.available_totalable_columns.grep(QueryCustomFieldColumn)
     assert_equal [cf_pos1, cf_pos2, cf_pos3, cf_pos4], custom_field_columns.collect(&:custom_field)
 
     ProjectCustomField.delete_all
@@ -2464,7 +2585,7 @@ class QueryTest < ActiveSupport::TestCase
     cf_pos1 = TimeEntryCustomField.generate!(:position => 1, :is_for_all => true, :field_format => 'float')
     cf_pos2 = TimeEntryCustomField.generate!(:position => 2, :is_for_all => true, :field_format => 'int')
     q = TimeEntryQuery.new
-    custom_field_columns = q.available_totalable_columns.select{|column| column.is_a?(QueryCustomFieldColumn)}
+    custom_field_columns = q.available_totalable_columns.grep(QueryCustomFieldColumn)
     assert_equal [cf_pos1, cf_pos2, cf_pos3, cf_pos4], custom_field_columns.collect(&:custom_field)
   end
 
@@ -2583,6 +2704,32 @@ class QueryTest < ActiveSupport::TestCase
 
     q = IssueQuery.new
     assert_equal 9.3, q.total_for("cf_#{field.id}")
+  end
+
+  def test_total_for_custom_field_should_respect_visibility_by_project
+    field = IssueCustomField.generate!(:field_format => 'int', :is_for_all => true, :visible => false, :role_ids => [1])
+    CustomValue.create!(:customized => Issue.find(1), :custom_field => field, :value => '2')
+    CustomValue.create!(:customized => Issue.find(4), :custom_field => field, :value => '7')
+
+    # Manager (role 1) in project 1 (issue 1), Developer in project 2 (issue 4)
+    with_current_user User.find(2) do
+      assert_equal 2, IssueQuery.new.total_for("cf_#{field.id}")
+    end
+  end
+
+  def test_total_by_group_for_custom_field_should_respect_visibility_by_project
+    field = IssueCustomField.generate!(:field_format => 'int', :is_for_all => true, :visible => false, :role_ids => [1])
+    CustomValue.create!(:customized => Issue.find(1), :custom_field => field, :value => '2')
+    CustomValue.create!(:customized => Issue.find(4), :custom_field => field, :value => '7')
+
+    # Manager (role 1) in project 1 (issue 1), Developer in project 2 (issue 4)
+    with_current_user User.find(2) do
+      q = IssueQuery.new(:group_by => 'project')
+      assert_equal(
+        {Project.find(1) => 2},
+        q.total_by_group_for("cf_#{field.id}")
+      )
+    end
   end
 
   def test_invalid_query_should_raise_query_statement_invalid_error
@@ -3042,14 +3189,18 @@ class QueryTest < ActiveSupport::TestCase
     issues = Array.new(3) { Issue.generate!(:project => project, :author => author) }
 
     query = IssueQuery.new(:name => '_', :project => project)
-    query.add_filter('author_group', '=', [author_group.id.to_s])
+    query.add_filter('author.group', '=', [author_group.id.to_s])
     assert_equal 3, query.issues.count
     assert_query_result issues, query
+    query.add_filter('author.group', '!', [author_group.id.to_s])
+    assert_equal 0, query.issues.count
 
     query = IssueQuery.new(:name => '_', :project => project)
-    query.add_filter('author_group', '!', [not_author_group.id.to_s])
+    query.add_filter('author.group', '!', [not_author_group.id.to_s])
     assert_equal 3, query.issues.count
     assert_query_result issues, query
+    query.add_filter('author.group', '=', [not_author_group.id.to_s])
+    assert_equal 0, query.issues.count
   end
 
   def test_author_role_filter_should_return_issues_with_or_without_author_in_role
@@ -3248,10 +3399,19 @@ class QueryTest < ActiveSupport::TestCase
     query.filters = {'spent_time' => {:operator => '>=', :values => ['10']}}
     assert_equal [1], query.issues.pluck(:id)
 
+    query.filters = {'spent_time' => {:operator => '>=', :values => ['10:00']}}
+    assert_equal [1], query.issues.pluck(:id)
+
     query.filters = {'spent_time' => {:operator => '<=', :values => ['10']}}
     assert_equal [13, 12, 11, 8, 7, 5, 3, 2], query.issues.pluck(:id)
 
+    query.filters = {'spent_time' => {:operator => '<=', :values => ['10:00']}}
+    assert_equal [13, 12, 11, 8, 7, 5, 3, 2], query.issues.pluck(:id)
+
     query.filters = {'spent_time' => {:operator => '><', :values => ['1', '2']}}
+    assert_equal [3], query.issues.pluck(:id)
+
+    query.filters = {'spent_time' => {:operator => '><', :values => ['1:00', '2:00']}}
     assert_equal [3], query.issues.pluck(:id)
   end
 

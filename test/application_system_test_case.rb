@@ -22,6 +22,29 @@ require_relative 'test_helper'
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   DOWNLOADS_PATH = File.expand_path(File.join(Rails.root, 'tmp', 'downloads'))
 
+  # Capybara 3.40.0 resets a session by clearing the storage with
+  # Storage.clearDataForOrigin and the origin "*", but Chrome 158 and later
+  # reject it. If the reset fails, cookies are kept and the next test starts
+  # logged in. This workaround has no effect if Capybara does not send the
+  # origin "*". See https://github.com/teamcapybara/capybara/issues/2865
+  # TODO: Remove this workaround when a fixed version of Capybara is released.
+  module ClearStorageWithoutWildcardOrigin
+    private
+
+    def execute_cdp(cmd, params = {})
+      return super unless cmd == 'Storage.clearDataForOrigin' && params[:origin] == '*'
+
+      types = params[:storageTypes].to_s.split(',')
+      super('Network.clearBrowserCookies') if types.delete('cookies')
+
+      origin = ENV['CAPYBARA_APP_HOST'] || Capybara.current_session.server&.base_url
+      super(cmd, params.merge(origin: origin, storageTypes: types.join(','))) if origin && types.any?
+    end
+  end
+  require 'capybara/selenium/driver'
+  require 'capybara/selenium/driver_specializations/chrome_driver'
+  Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageWithoutWildcardOrigin)
+
   # Allow running Capybara default server on custom IP address and/or port
   Capybara.server_host = ENV['CAPYBARA_SERVER_HOST'] if ENV['CAPYBARA_SERVER_HOST']
   Capybara.server_port = ENV['CAPYBARA_SERVER_PORT'] if ENV['CAPYBARA_SERVER_PORT']
@@ -73,13 +96,20 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # using default browser locale which depend on system locale for "real" browsers drivers
   def log_user(login, password)
     visit '/my/page'
-    assert_equal '/login', current_path
+    assert_current_path '/login', :ignore_query => true
     within('#login-form form') do
       fill_in 'username', :with => login
       fill_in 'password', :with => password
       find('input[name=login]').click
     end
-    assert_equal '/my/page', current_path
+    assert_current_path '/my/page', :ignore_query => true
+  end
+
+  def sign_out_user
+    find('#account .dropdown-trigger').click
+    click_link 'Sign out'
+    # Make sure the redirection after the sign out has completed
+    assert_current_path '/', :ignore_query => true
   end
 
   def wait_for_ajax
