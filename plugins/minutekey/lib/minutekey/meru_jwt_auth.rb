@@ -149,8 +149,11 @@ module Minutekey
         cookie_value = cookies[meru_session_cookie_name]
         return nil if cookie_value.blank?
 
-        # Extract the JWT token
-        token = extract_jwt_from_cookie(cookie_value)
+        authenticate_token(extract_jwt_from_cookie(cookie_value))
+      end
+
+      # Returns the active Redmine user a Meru session token was issued to
+      def authenticate_token(token)
         return nil if token.blank?
 
         # Verify the JWT and get the payload
