@@ -1,0 +1,21 @@
+/* Meru Navy: the Meru theme with the brand's deep blues on the app chrome. */
+
+@import url(/themes/meru/application.css);
+
+:root {
+  --meru-topbar-bg: var(--meru-primary-darken-4);
+  --meru-topbar-fg: #B3C3DC;
+  --meru-topbar-hover-bg: rgba(255, 255, 255, 0.10);
+  --meru-topbar-hover-fg: #FFFFFF;
+  --meru-topbar-border: transparent;
+  --meru-header-bg: var(--meru-primary-darken-3);
+  --meru-header-fg: #FFFFFF;
+  --meru-header-muted: #9DB4D6;
+  --meru-search-bg: rgba(255, 255, 255, 0.12);
+  --meru-search-fg: #FFFFFF;
+  --meru-search-border: rgba(255, 255, 255, 0.18);
+  --meru-page-bg: var(--meru-nav-footer);
+}
+
+#quick-search #q::placeholder { color: var(--meru-header-muted); }
+#project-jump .drdn-trigger { color: var(--meru-search-fg); }

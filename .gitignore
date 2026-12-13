@@ -27,6 +27,9 @@
 /public/plugin_assets/*
 /themes/*
 !/themes/README
+!/themes/meru/
+!/themes/meru-navy/
+!/themes/meru-compact/
 /tmp/*
 /tmp/cache/*
 /tmp/pdf/*

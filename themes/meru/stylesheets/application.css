@@ -1,0 +1,890 @@
+/* Meru: a Redmine 7 theme built on the Meru Design System tokens
+ * (meru/meru-ui/src/plugins/vuetify.js, scss/injectable/settings.scss).
+ * Every colour below is a --meru-* token, so a variant theme can @import
+ * this file and only restate the tokens. */
+
+@import url(https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap);
+@import url(/application.css);
+
+:root {
+  --meru-primary: #1976D2;
+  --meru-primary-lighten-1: #1E88E5;
+  --meru-primary-lighten-5: #90CAF9;
+  --meru-primary-darken-1: #1565C0;
+  --meru-primary-darken-2: #0D47A1;
+  --meru-primary-darken-3: #0B326F;
+  --meru-primary-darken-4: #072048;
+  --meru-surface-light: #E3F2FD;
+  --meru-surface: #FFFFFF;
+  --meru-surface-bright: #FAFAFA;
+  --meru-surface-secondary: #F5F5F5;
+  --meru-nav-footer: #EDEFF1;
+  --meru-secondary: #E53935;
+  --meru-error: #F44336;
+  --meru-error-surface: #FFEBEE;
+  --meru-warning: #FF9800;
+  --meru-warning-surface: #FFF3E0;
+  --meru-success: #4CAF50;
+  --meru-success-surface: #E8F5E9;
+  --meru-text-high: #212121;
+  --meru-text-low: #757575;
+  --meru-icon: #616161;
+  --meru-stroke-light: #EEEEEE;
+  --meru-stroke-medium: #E0E0E0;
+  --meru-stroke-dark: #BDBDBD;
+  --meru-radius: 4px;
+  --meru-radius-card: 8px;
+  --meru-shadow-1: 0 4px 4px 0 rgba(0, 0, 0, 0.10);
+  --meru-shadow-2: 0 4px 4px 0 rgba(0, 0, 0, 0.15);
+  --meru-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  /* Control sizes: TabbedContent, MeruButton "large", MeruIconButton */
+  --meru-tab-height: 48px;
+  --meru-tab-font-size: 1rem;
+  --meru-tab-padding-inline: 24px;
+  --meru-tab-min-width: 90px;
+  --meru-menu-height: 64px;
+  --meru-button-height: 44px;
+  --meru-button-padding-inline: 24px;
+  --meru-button-font-size: 1rem;
+  --meru-button-icon: 20px;
+  --meru-icon-button: 48px;
+  --meru-icon-button-glyph: 24px;
+  --meru-more-button: 44px;
+  --meru-card-button-height: 36px;
+  --meru-card-button-padding-inline: 16px;
+  --meru-table-head-height: 56px;
+  --meru-topbar-height: 56px;
+  --meru-brand-logo-width: 180px;
+  --meru-brand-gap: 24px;
+
+  /* App chrome: the parts a variant restyles */
+  --meru-topbar-bg: var(--meru-surface);
+  --meru-topbar-fg: var(--meru-text-low);
+  --meru-topbar-hover-bg: var(--meru-surface-secondary);
+  --meru-topbar-hover-fg: var(--meru-text-high);
+  --meru-topbar-border: var(--meru-stroke-light);
+  --meru-header-bg: var(--meru-surface);
+  --meru-header-fg: var(--meru-primary-darken-3);
+  --meru-header-muted: var(--meru-text-low);
+  --meru-menu-bg: var(--meru-surface);
+  --meru-menu-border: var(--meru-stroke-medium);
+  --meru-page-bg: var(--meru-surface-bright);
+  --meru-search-bg: var(--meru-surface-secondary);
+  --meru-search-fg: var(--meru-text-high);
+  --meru-search-border: transparent;
+
+  --fonts-main: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-current-marker: var(--meru-primary);
+  --color-top-menu-background: var(--meru-topbar-bg);
+  --color-header-background: var(--meru-header-bg);
+}
+
+body {
+  color: var(--meru-text-high);
+  background: var(--meru-page-bg);
+  -webkit-font-smoothing: antialiased;
+}
+#wrapper { background: var(--meru-page-bg); }
+
+pre, code, tt { font-family: "Roboto Mono", Consolas, Menlo, monospace; }
+
+h2, h3, h4, #content h1, #content h2, #content h3, #content h4 {
+  color: var(--meru-primary-darken-3);
+  font-weight: 500;
+}
+h2 { font-size: 1.43rem; letter-spacing: -0.005em; }
+h3 { font-size: 1.125rem; }
+h4 { border-block-end-color: var(--meru-stroke-medium); }
+
+a, a:link, a:visited { color: var(--meru-primary); }
+a:hover, a:active { color: var(--meru-primary-darken-2); }
+a.issue.closed, a.issue.closed:link, a.issue.closed:visited,
+a.project.closed, a.user.locked { color: var(--meru-text-low); }
+
+/***** Top bar *****/
+/* AppBar: hamburger and app name on the left, account on the right; the
+ * Home / My page / … links move into the AppNavigation drawer (theme.js) */
+nav.top-menu {
+  background: var(--meru-topbar-bg);
+  color: var(--meru-topbar-fg);
+  border-block-end: 1px solid var(--meru-topbar-border);
+  font-size: 0.8125rem;
+  min-block-size: var(--meru-topbar-height);
+  padding-block: 0;
+  padding-inline: 12px 24px;
+}
+nav.top-menu .general-menu { display: flex; align-items: center; gap: 4px; }
+nav.top-menu:has(.meru-nav-toggle) .top-menu__links { display: none; }
+.meru-nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 48px;
+  block-size: 48px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--meru-topbar-hover-fg);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.meru-nav-toggle:hover { background-color: var(--meru-topbar-hover-bg); }
+.meru-nav-toggle:focus-visible { outline: none; background-color: rgba(0, 0, 0, 0.12); }
+.meru-icon { inline-size: 24px; block-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* App name, divider, Hillman logo: AppBar's Meru logo | Hillman logo */
+nav.top-menu a.meru-brand, nav.top-menu a.meru-brand:link, nav.top-menu a.meru-brand:visited {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 8px;
+  color: var(--meru-topbar-hover-fg);
+  text-decoration: none;
+  background: none;
+}
+nav.top-menu a.meru-brand:hover { background: none; color: var(--meru-topbar-hover-fg); }
+.meru-brand__name { font-size: 1.25rem; font-weight: 500; }
+.meru-brand__divider {
+  inline-size: 1px;
+  block-size: 22px;
+  margin-inline: var(--meru-brand-gap);
+  background-color: var(--meru-stroke-dark);
+}
+.meru-brand__hillman {
+  inline-size: var(--meru-brand-logo-width);
+  aspect-ratio: 338.19 / 33.52;
+  background-color: currentColor;
+  -webkit-mask: url("/themes/meru/hillman-logo.svg") center / contain no-repeat;
+  mask: url("/themes/meru/hillman-logo.svg") center / contain no-repeat;
+}
+#account .dropdown-trigger .avatar { inline-size: 32px; block-size: 32px; line-height: 32px; font-size: 0.875rem; }
+
+/* AppNavigation: temporary drawer, 308px, over a scrim */
+.meru-nav-scrim { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.32); }
+.meru-nav {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 1001;
+  inline-size: 308px;
+  max-inline-size: 85vw;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding-block: 40px;
+  padding-inline: 24px;
+  background: var(--meru-surface);
+  box-shadow: 0 8px 10px -5px rgba(0, 0, 0, 0.2), 0 16px 24px 2px rgba(0, 0, 0, 0.14), 0 6px 30px 5px rgba(0, 0, 0, 0.12);
+  font-family: var(--fonts-main);
+}
+.meru-nav[hidden], .meru-nav-scrim[hidden] { display: none; }
+.meru-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.meru-nav a, .meru-nav a:link, .meru-nav a:visited {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-block-size: 48px;
+  padding-inline: 16px;
+  border-radius: var(--meru-radius);
+  color: var(--meru-text-high);
+  font-size: 1rem;
+  text-decoration: none;
+}
+.meru-nav a .meru-icon { inline-size: 24px; block-size: 24px; flex: none; color: var(--meru-icon); }
+.meru-nav a:hover { background-color: rgba(33, 33, 33, 0.04); color: var(--meru-text-high); }
+.meru-nav a:focus-visible { outline: 2px solid var(--meru-primary); outline-offset: -2px; }
+.meru-nav a[aria-current="page"] { background-color: var(--meru-surface-light); font-weight: 700; }
+.meru-nav a[aria-current="page"] .meru-icon { color: var(--meru-primary); }
+
+/* AppBar shadow, under the top bar as in Meru */
+nav.top-menu { position: relative; z-index: 3; border-block-end: 0; box-shadow: var(--meru-shadow-2); }
+.top-menu__links a, .top-menu__links a:link, .top-menu__links a:visited, #account .dropdown-trigger {
+  color: var(--meru-topbar-fg);
+  border-radius: var(--meru-radius);
+  padding-block: 4px;
+  padding-inline: 8px;
+}
+.top-menu__links a:hover, #account .dropdown-trigger:hover {
+  color: var(--meru-topbar-hover-fg);
+  background-color: var(--meru-topbar-hover-bg);
+  border-radius: var(--meru-radius);
+}
+.top-menu__links svg.icon-svg, #account .dropdown-trigger .icon-svg { stroke: var(--meru-topbar-fg); }
+.top-menu__links a:hover svg.icon-svg, #account .dropdown-trigger:hover .icon-svg { stroke: var(--meru-topbar-hover-fg); }
+
+/***** Header (app bar) *****/
+#header {
+  background: var(--meru-header-bg);
+  color: var(--meru-header-fg);
+  padding-block: 10px 0;
+  padding-inline: 24px;
+}
+body.has-main-menu #header { padding-block-end: var(--meru-menu-height); }
+#header a, #header a:link, #header a:visited { color: var(--meru-header-fg); }
+#header a:hover { color: var(--meru-header-fg); text-decoration: none; }
+#header h1 {
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  min-block-size: 3rem;
+}
+#header h1 .breadcrumbs, #header h1 .breadcrumbs a {
+  color: var(--meru-header-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#quick-search { min-block-size: 3rem; color: var(--meru-header-muted); }
+#quick-search form label, #quick-search form label a { color: var(--meru-header-muted); }
+#quick-search #q {
+  inline-size: 220px;
+  block-size: 36px;
+  padding-inline: 12px;
+  background-color: var(--meru-search-bg);
+  color: var(--meru-search-fg);
+  border: 1px solid var(--meru-search-border);
+  border-radius: var(--meru-radius);
+}
+#quick-search #q:focus { border-color: var(--meru-primary); background-color: var(--meru-surface); color: var(--meru-text-high); }
+#project-jump .drdn-trigger {
+  block-size: 36px;
+  line-height: 26px;
+  background-color: var(--meru-search-bg);
+  color: var(--meru-search-fg);
+  border: 1px solid var(--meru-search-border);
+  border-radius: var(--meru-radius);
+}
+
+/***** Main menu (tabs) *****/
+#main-menu {
+  background: var(--meru-menu-bg);
+  border-block-end: 1px solid var(--meru-menu-border);
+  padding-inline: 16px;
+}
+#main-menu ul { min-block-size: var(--meru-menu-height); gap: 4px; }
+
+/* TabbedContent, centered variant (every use in the Meru app): primary text,
+ * the selected tab a filled primary pill. 48px tall, 16px/22px, uppercase. */
+#header #main-menu li a, #header #main-menu li a:link, #header #main-menu li a:visited,
+#content .tabs:not(.jstTabs) ul li a, #content .tabs:not(.jstTabs) ul li a:link, #content .tabs:not(.jstTabs) ul li a:visited {
+  color: var(--meru-primary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--meru-radius);
+  font-size: var(--meru-tab-font-size);
+  line-height: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  padding-block: calc((var(--meru-tab-height) - 22px) / 2);
+  padding-inline: var(--meru-tab-padding-inline);
+  min-inline-size: var(--meru-tab-min-width);
+  box-sizing: border-box;
+  text-align: center;
+  box-shadow: none;
+  transition: all 0.2s ease;
+}
+#header #main-menu li a:hover, #content .tabs:not(.jstTabs) ul li a:hover {
+  color: var(--meru-primary);
+  background-color: rgba(25, 118, 210, 0.04);
+  text-decoration: none;
+}
+#header #main-menu li a.selected, #header #main-menu li a.selected:hover,
+#content .tabs:not(.jstTabs) ul li a.selected, #content .tabs:not(.jstTabs) ul li a.selected:hover {
+  color: var(--meru-surface);
+  background-color: var(--meru-primary);
+  font-weight: 600;
+  border: 0;
+  box-shadow: none;
+}
+#header #main-menu li a.selected:hover, #content .tabs:not(.jstTabs) ul li a.selected:hover {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04));
+}
+/* MeruIconButton, outlined, default size (the Manage Pricing "+" in Meru):
+ * 48px circle, 1px primary outline, 24px Font Awesome solid plus. */
+#header #main-menu li a.new-object, #header #main-menu li a.new-object:link, #header #main-menu li a.new-object:visited {
+  min-inline-size: 0;
+  inline-size: var(--meru-icon-button);
+  block-size: var(--meru-icon-button);
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+  color: var(--meru-primary);
+  background-color: transparent;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  box-shadow: none;
+  transition: all 0.3s ease;
+}
+#header #main-menu li a.new-object::before {
+  content: "";
+  inline-size: var(--meru-icon-button-glyph);
+  block-size: var(--meru-icon-button-glyph);
+  background-color: currentColor;
+  /* Font Awesome Free 6 "plus" (solid), CC BY 4.0, https://fontawesome.com/license/free */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M256 80c0-17.7-14.3-32-32-32s-32 14.3-32 32V224H48c-17.7 0-32 14.3-32 32s14.3 32 32 32H192V432c0 17.7 14.3 32 32 32s32-14.3 32-32V288H400c17.7 0 32-14.3 32-32s-14.3-32-32-32H256V80z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M256 80c0-17.7-14.3-32-32-32s-32 14.3-32 32V224H48c-17.7 0-32 14.3-32 32s14.3 32 32 32H192V432c0 17.7 14.3 32 32 32s32-14.3 32-32V288H400c17.7 0 32-14.3 32-32s-14.3-32-32-32H256V80z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#header #main-menu li a.new-object:hover {
+  color: var(--meru-primary);
+  background-color: rgba(25, 118, 210, 0.04);
+}
+#header #main-menu li a.new-object:focus-visible {
+  outline: none;
+  background-color: rgba(25, 118, 210, 0.12);
+}
+/* Meru puts this button at the right of the page header */
+#header #main-menu ul { padding-inline-end: calc(var(--meru-icon-button) + 16px); }
+#header #main-menu li:has(a#new-object) {
+  position: absolute;
+  inset-inline-end: 24px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  padding: 0;
+}
+#header #main-menu li:has(a#new-object) ul.menu-children {
+  inset-inline-end: 0;
+  inline-size: max-content;
+  min-inline-size: 200px;
+}
+#main-menu .menu-children { padding-block: 8px; }
+#header #main-menu .menu-children li a { color: var(--meru-text-high); text-transform: none; letter-spacing: 0; padding-block: 8px; padding-inline: 16px; }
+#header #main-menu .menu-children li a:hover { color: var(--meru-text-high); background-color: rgba(144, 202, 249, 0.6); }
+
+/***** Layout *****/
+#main { background: var(--meru-page-bg); }
+#content {
+  background-color: var(--meru-page-bg);
+  padding-block: 28px 20px;
+  padding-inline: 32px;
+}
+#sidebar {
+  background: var(--meru-surface);
+  border-inline-start: 1px solid var(--meru-stroke-light);
+  padding-block-start: 20px;
+  padding-inline: 24px 16px;
+}
+#sidebar h3 {
+  color: var(--meru-text-low);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-block-end: 6px;
+}
+#sidebar hr { background: var(--meru-stroke-light); margin-block: 12px; }
+#sidebar ul li, ul.flat li { padding-block: 2px; }
+#sidebar a.selected {
+  background-color: var(--meru-surface-light);
+  color: var(--meru-primary-darken-1);
+  border-radius: var(--meru-radius);
+  box-shadow: inset 3px 0 0 var(--meru-primary);
+}
+#sidebar a.selected:hover { color: var(--meru-primary-darken-2); }
+#sidebar a.selected svg.icon-svg { stroke: var(--meru-primary-darken-1) !important; }
+#footer {
+  background: var(--meru-surface);
+  border-block-start: 1px solid var(--meru-stroke-light);
+  color: var(--meru-text-low);
+  padding: 12px;
+}
+
+/***** Cards *****/
+.box, div.issue, #login-form, .splitcontent .box, fieldset.box {
+  background-color: var(--meru-surface);
+  border: 1px solid var(--meru-stroke-light);
+  border-radius: var(--meru-radius-card);
+  box-shadow: var(--meru-shadow-card);
+  color: var(--meru-text-high);
+}
+.box { padding: 16px 20px; }
+.box h3 { margin-block-start: 0; }
+div.issue { padding: 24px; margin-block-end: 16px; }
+div.issue div.subject h3 { font-size: 1.25rem; font-weight: 500; color: var(--meru-text-high); }
+div.issue div.subject p, div.issue p.author { color: var(--meru-text-low); }
+div.issue .attributes .attribute .label {
+  color: var(--meru-text-low);
+  font-weight: 500;
+}
+div.issue hr { border: 0; border-block-start: 1px solid var(--meru-stroke-light); }
+#login-form { padding: 32px; }
+fieldset { border-color: var(--meru-stroke-medium); border-radius: var(--meru-radius); }
+legend { color: var(--meru-primary-darken-3); font-weight: 500; padding-inline: 4px; }
+
+/***** Tables (Meru data table) *****/
+table.list, .table-list {
+  background: var(--meru-surface);
+  border: 1px solid var(--meru-stroke-light);
+  border-radius: var(--meru-radius-card);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  box-shadow: var(--meru-shadow-card);
+}
+/* VDataTable header (text-body-2): 14px medium, high-emphasis text, 56px
+ * row, #E0E0E0 rule; sort arrow after the label, 12px, 8px gap */
+table.list th, .table-list-header {
+  background-color: var(--meru-surface);
+  color: var(--meru-text-high);
+  font-weight: 500;
+  font-size: 0.875rem;
+  block-size: var(--meru-table-head-height);
+  padding-block: 0;
+  padding-inline: 16px 8px;
+  border-block-end: 1px solid var(--meru-stroke-medium);
+  white-space: nowrap;
+}
+table.list th a, table.list th a:link, table.list th a:visited,
+table.list th a:hover {
+  color: var(--meru-text-high);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+table.list th a.sort svg.icon-svg { display: none; }
+table.list th a.sort { padding-inline-start: 0; }
+table.list th a[href*="sort="]::after {
+  content: "";
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21V3M4 11l8-8 8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21V3M4 11l8-8 8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+}
+table.list th a[href*="sort="]:hover::after { opacity: 0.5; }
+table.list th a.sort::after, table.list th a.sort:hover::after { opacity: 1; }
+table.list th a.sort.desc::after { transform: rotate(180deg); }
+table.list td {
+  padding-block: 10px;
+  border-block-start: 1px solid var(--meru-stroke-light);
+}
+table.list tbody tr:first-child td { border-block-start: 0; }
+table.list tbody tr:hover, table.list tbody tr.hascontextmenu:hover { background-color: var(--meru-surface-light); }
+table.list tbody tr.odd, table.list tbody tr.even, .box table.list:not(.odd-even) tbody tr:nth-child(even) { background-color: var(--meru-surface); }
+table.list tbody tr.context-menu-selection, table.list tbody tr.context-menu-selection:hover {
+  background-color: var(--meru-surface-light) !important;
+  color: var(--meru-text-high) !important;
+}
+table.list tbody tr.context-menu-selection a { color: var(--meru-primary-darken-2) !important; }
+table.list tr.overdue:not(.context-menu-selection) td.due_date { color: var(--meru-secondary); }
+.query-totals { margin-block-start: -2.6em; }
+
+/***** Forms *****/
+input, select, textarea, button {
+  color: var(--meru-text-high);
+  border-color: var(--meru-stroke-dark);
+  border-radius: var(--meru-radius);
+}
+input[type="text"], input[type="password"], input[type="email"], input[type="date"],
+input[type="number"], input[type="url"], select { min-block-size: 32px; }
+/* MeruInput / MeruDropdown (outlined): 1px strokes-dark border that turns
+ * primary on hover and focus, still 1px */
+input[type="text"], input[type="password"], input[type="date"], input[type="number"],
+input[type="email"], input[type="url"], select, textarea {
+  border: 1px solid var(--meru-stroke-dark);
+  background-color: var(--meru-surface);
+  transition: border-color 0.2s ease-in-out;
+}
+input[type="text"]:hover, input[type="password"]:hover, input[type="date"]:hover,
+input[type="number"]:hover, input[type="email"]:hover, input[type="url"]:hover,
+select:hover, textarea:hover,
+input[type="text"]:focus, input[type="text"]:active,
+input[type="password"]:focus, input[type="password"]:active,
+input[type="date"]:focus, input[type="date"]:active,
+input[type="number"]:focus, input[type="number"]:active,
+input[type="email"]:focus, input[type="url"]:focus,
+select:focus, select:active, textarea:focus, textarea:active {
+  border: 1px solid var(--meru-primary);
+  box-shadow: none;
+  outline: none;
+}
+input:disabled, select:disabled, textarea:disabled { border-color: var(--meru-stroke-medium); background-color: var(--meru-surface-secondary); }
+
+/* MeruDropdown's $dropdown icon: Font Awesome Free 6 "caret-down" (solid),
+ * https://fontawesome.com, CC BY 4.0, in meru-input-icon grey */
+select:not([multiple]):not([size]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath fill='%23616161' d='M137.4 374.6c12.5 12.5 32.8 12.5 45.3 0l128-128c9.2-9.2 11.9-22.9 6.9-34.9s-16.6-19.8-29.6-19.8L32 192c-12.9 0-24.6 7.8-29.6 19.8s-2.2 25.7 6.9 34.9l128 128z'/%3E%3C/svg%3E");
+  background-size: 10px 16px;
+  background-position: calc(100% - 10px) 50%;
+  padding-inline-end: 30px;
+}
+[dir="rtl"] select:not([multiple]):not([size]) { background-position: 10px 50%; }
+
+/* The open list of a <select>, where the browser lets a page style it
+ * (Chrome 135+); elsewhere it stays the browser's own list */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]), ::picker(select) { appearance: base-select; }
+  select:not([multiple]):not([size])::picker-icon { display: none; }
+  select:not([multiple]):not([size]) {
+    display: inline-flex;
+    align-items: center;
+    block-size: 32px;
+    padding-block: 0;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    vertical-align: middle;
+  }
+  ::picker(select) {
+    border: 1px solid var(--meru-stroke-light);
+    border-radius: var(--meru-radius);
+    box-shadow: var(--meru-shadow-2);
+    background: var(--meru-surface);
+    padding-block: 8px;
+    max-block-size: 400px;
+  }
+  select:not([multiple]):not([size]) option {
+    padding-block: 8px;
+    padding-inline: 16px;
+    color: var(--meru-text-high);
+  }
+  select:not([multiple]):not([size]) option::checkmark { display: none; }
+  select:not([multiple]):not([size]) option:hover, select:not([multiple]):not([size]) option:focus-visible { background-color: rgba(144, 202, 249, 0.6); outline: none; }
+  select:not([multiple]):not([size]) option:checked { background-color: var(--meru-surface-light); }
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--meru-primary); }
+
+/***** Buttons: MeruButton (pill, 16px bold, capitalised, 44px "large") *****/
+input[type="submit"], button[type="submit"],
+input[type="button"],
+#content > .contextual > a.icon:not(.icon-only), #content > .contextual > a:not(.icon),
+p.buttons > a, input[type="submit"] ~ a:not(.icon),
+div.issue .description > .contextual > a.icon, #issue_tree > .contextual > a.icon, #relations > .contextual > a.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  vertical-align: middle;
+  block-size: var(--meru-button-height);
+  min-inline-size: 78px;
+  padding-block: 0;
+  padding-inline: var(--meru-button-padding-inline);
+  border: 1px solid var(--meru-primary);
+  border-radius: 999px;
+  font-family: var(--fonts-main);
+  font-size: var(--meru-button-font-size);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: capitalize;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition-property: box-shadow, opacity, background, border-color, color;
+  transition-duration: 0.2s;
+}
+
+/* flat (MeruButton default): the form's main action */
+input[type="submit"], button[type="submit"],
+p.buttons > a.icon-checked:link, p.buttons > a.icon-checked:visited {
+  background-color: var(--meru-primary);
+  color: var(--meru-surface);
+}
+input[type="submit"]:hover, button[type="submit"]:hover,
+input[type="submit"]:focus-visible, button[type="submit"]:focus-visible,
+p.buttons > a.icon-checked:hover, p.buttons > a.icon-checked:focus-visible {
+  color: var(--meru-surface);
+  text-decoration: none;
+  background-color: var(--meru-primary);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08));
+  outline: none;
+}
+
+/* outlined: secondary form actions and the page's actions, like
+ * "Ship Order" and "Mark As Cut"; hover fills with primary */
+input[type="submit"] + input[type="submit"],
+input[type="button"],
+#content > .contextual > a.icon:not(.icon-only), #content > .contextual > a:not(.icon),
+#content > .contextual > a:link, #content > .contextual > a:visited,
+p.buttons > a:not(.icon-checked):link, p.buttons > a:not(.icon-checked):visited,
+input[type="submit"] ~ a:not(.icon):link, input[type="submit"] ~ a:not(.icon):visited,
+div.issue .description > .contextual > a.icon:link, #issue_tree > .contextual > a.icon:link, #relations > .contextual > a.icon:link, div.issue .description > .contextual > a.icon:visited, #issue_tree > .contextual > a.icon:visited, #relations > .contextual > a.icon:visited {
+  background-color: var(--meru-surface);
+  color: var(--meru-primary);
+}
+input[type="submit"] + input[type="submit"]:hover, input[type="submit"] + input[type="submit"]:focus-visible,
+input[type="button"]:hover, input[type="button"]:focus-visible,
+#content > .contextual > a:hover, #content > .contextual > a:focus-visible,
+p.buttons > a:not(.icon-checked):hover, p.buttons > a:not(.icon-checked):focus-visible,
+input[type="submit"] ~ a:not(.icon):hover, input[type="submit"] ~ a:not(.icon):focus-visible,
+div.issue .description > .contextual > a.icon:hover, #issue_tree > .contextual > a.icon:hover, #relations > .contextual > a.icon:hover, div.issue .description > .contextual > a.icon:focus-visible, #issue_tree > .contextual > a.icon:focus-visible, #relations > .contextual > a.icon:focus-visible {
+  background-color: var(--meru-primary);
+  background-image: none;
+  border-color: var(--meru-primary);
+  color: var(--meru-surface);
+  text-decoration: none;
+  outline: none;
+}
+#content > .contextual > a svg.icon-svg, p.buttons > a svg.icon-svg,
+div.issue .description > .contextual > a.icon svg.icon-svg, #issue_tree > .contextual > a.icon svg.icon-svg, #relations > .contextual > a.icon svg.icon-svg {
+  inline-size: var(--meru-button-icon);
+  block-size: var(--meru-button-icon);
+  margin-inline-start: -5px;
+  stroke: currentColor;
+}
+#content > .contextual > a .icon-label, p.buttons > a .icon-label, div.issue .description > .contextual > a.icon .icon-label, #issue_tree > .contextual > a.icon .icon-label, #relations > .contextual > a.icon .icon-label { margin: 0; }
+p.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+p.buttons > * { margin: 0 !important; }
+
+#content > .contextual {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-block: 0;
+}
+#content > .contextual > * { margin-inline-start: 0 !important; }
+
+/* the "…" menu: MeruIconButton, outlined */
+#content > .contextual > .drdn > .drdn-trigger {
+  inline-size: var(--meru-more-button);
+  block-size: var(--meru-more-button);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--meru-primary);
+  border-radius: 50%;
+  background: var(--meru-surface);
+  color: var(--meru-primary);
+}
+#content > .contextual > .drdn > .drdn-trigger:hover { background-color: rgba(25, 118, 210, 0.04); }
+#content > .contextual > .drdn > .drdn-trigger svg.icon-svg { stroke: currentColor; }
+
+/* Page title row: title left, actions right, as in Meru's page header */
+#content > h2 { line-height: var(--meru-button-height); margin-block-end: 24px; }
+
+.contextual a, .contextual a:link, .contextual a:visited { color: var(--meru-primary); font-weight: 500; }
+.contextual svg.icon-svg, .buttons svg.icon-svg { stroke: var(--meru-primary); }
+
+/***** Tabs (layout; look shared with the main menu above) *****/
+/* Left aligned, not centred: Redmine scrolls long tab lists (Settings has 12)
+ * with its own arrow buttons, like TabbedContent's show-arrows. */
+#content .tabs:not(.jstTabs) { block-size: var(--meru-tab-height); margin-block-end: 24px; }
+#content .tabs:not(.jstTabs) ul {
+  border: 0;
+  display: flex;
+  gap: 4px;
+  block-size: auto;
+  padding-inline-end: 64px;
+}
+#content .tabs:not(.jstTabs) ul li { margin: 0; float: none; flex: none; }
+#content .tabs:not(.jstTabs) div.tabs-buttons { inset-block-start: 50%; transform: translateY(-50%); }
+
+/* Editor Edit/Preview toggle: compact, primary underline */
+#content .jstTabs ul { border-block-end: 1px solid var(--meru-stroke-medium); }
+#content .jstTabs ul li a {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--meru-primary-lighten-1);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding-block: 6px;
+  padding-inline: 12px;
+}
+#content .jstTabs ul li a.selected, #content .jstTabs ul li a.selected:hover {
+  border: 0;
+  background: transparent;
+  color: var(--meru-primary);
+  box-shadow: inset 0 -2px 0 var(--meru-primary);
+}
+
+/***** Alerts (VAlert, compact) *****/
+#errorExplanation, div.flash, .nodata, .warning, .conflict {
+  border: 0;
+  border-inline-start: 4px solid;
+  border-radius: var(--meru-radius);
+  font-size: 0.9375rem;
+  padding-block: 12px;
+}
+div.flash.notice { background-color: var(--meru-success-surface); border-color: var(--meru-success); color: #1B5E20; }
+div.flash.notice svg.icon-svg { stroke: var(--meru-success); }
+div.flash.error, #errorExplanation { background-color: var(--meru-error-surface); border-color: var(--meru-error); color: #B71C1C; }
+div.flash.error svg.icon-svg, #errorExplanation svg.icon-svg { stroke: var(--meru-error); }
+div.flash.warning, .conflict, .nodata, .warning { background-color: var(--meru-warning-surface); border-color: var(--meru-warning); color: #8A4B00; }
+div.flash.warning svg.icon-svg, .conflict svg.icon-svg { stroke: var(--meru-warning); }
+.nodata { border-inline-start-color: var(--meru-stroke-dark); background-color: var(--meru-surface); color: var(--meru-text-low); }
+
+/***** Chips (VChip) *****/
+.badge {
+  border-radius: 999px;
+  padding-block: 1px;
+  padding-inline: 8px;
+  font-weight: 500;
+}
+.badge-status-open { background: var(--meru-surface-light); color: var(--meru-primary-darken-1); border-color: var(--meru-primary-lighten-5); }
+.badge-status-closed { background: var(--meru-surface-secondary); color: var(--meru-text-low); border-color: var(--meru-stroke-medium); }
+.badge-private { background: var(--meru-error-surface); color: var(--meru-secondary); border-color: var(--meru-error); }
+
+/***** Dropdowns, pagination, journals *****/
+/* MeruDropdown's menu: 1px strokes-light border, 4px shadow, 8px 16px
+ * rows, hover in primary-lighten-5 at 60%, selected in surface-light */
+.drdn-content, #account .dropdown-content, .dropdown-content,
+#main-menu .menu-children, #context-menu ul {
+  border: 1px solid var(--meru-stroke-light);
+  border-radius: var(--meru-radius);
+  box-shadow: var(--meru-shadow-2);
+  background: var(--meru-surface);
+}
+.drdn-items, .contextual .drdn-items, .journal-actions .drdn-items { padding-block: 8px; padding-inline: 0; }
+.drdn-items > *, .contextual .drdn-items > a, .journal-actions .drdn-items > a {
+  border: 0;
+  padding-block: 8px;
+  padding-inline: 16px;
+  color: var(--meru-text-high);
+}
+.drdn-items > a:hover, .contextual .drdn-items > a:hover, .journal-actions .drdn-items > a:hover,
+.drdn-items > a:focus {
+  background-color: rgba(144, 202, 249, 0.6);
+  color: var(--meru-text-high);
+  border: 0;
+  outline: none;
+}
+.drdn-items.selection > .selected { background-color: var(--meru-surface-light); }
+.drdn-items > span { color: var(--meru-text-low); }
+div + .drdn-items { border-block-start: 1px solid var(--meru-stroke-light); }
+.drdn-content .autocomplete:focus { border-color: var(--meru-primary); }
+
+/* context_menu.css loads after the theme, hence the html prefix; rows stay
+ * tighter than Meru's 8px because this menu lists every custom field */
+html #context-menu ul { padding-block: 8px; padding-inline: 0; min-inline-size: 200px; border-radius: var(--meru-radius); }
+html #context-menu li { border: 0; padding: 0; }
+html #context-menu a { padding-block: 5px; padding-inline: 16px; color: var(--meru-text-high); }
+html #context-menu li a.submenu { padding-inline-start: 38px; }
+html #context-menu li:hover { border: 0; border-radius: 0; background-color: rgba(144, 202, 249, 0.6); }
+html #context-menu a:hover { color: var(--meru-text-high); }
+html #context-menu a.disabled, html #context-menu a.disabled:hover { color: var(--meru-text-low); }
+.pagination ul.pages li a, .pagination ul.pages li span { border-radius: var(--meru-radius); }
+
+/* VDataTable footer (theme.js): "Per page" pill select, range, first /
+ * previous / next / last icon buttons in primary */
+span.pagination.meru-replaced { display: none; }
+.meru-table-footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-block: 8px 16px;
+  font-size: 1rem;
+  color: var(--meru-text-high);
+}
+.meru-table-footer__per-page label { display: inline-flex; align-items: center; gap: 12px; font-weight: 400; }
+.meru-table-footer__per-page select:not([multiple]):not([size]) {
+  min-inline-size: 88px;
+  block-size: 40px;
+  padding-inline: 16px 36px;
+  border: 1px solid var(--meru-primary);
+  border-radius: 100px;
+  color: var(--meru-primary);
+  font-size: 1rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath fill='%231976D2' d='M137.4 374.6c12.5 12.5 32.8 12.5 45.3 0l128-128c9.2-9.2 11.9-22.9 6.9-34.9s-16.6-19.8-29.6-19.8L32 192c-12.9 0-24.6 7.8-29.6 19.8s-2.2 25.7 6.9 34.9l128 128z'/%3E%3C/svg%3E");
+  background-position: calc(100% - 14px) 50%;
+}
+.meru-table-footer__info { text-align: center; }
+.meru-table-footer__pagination { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.meru-table-footer__current { padding-inline: 8px; color: var(--meru-text-low); font-size: 0.875rem; }
+.meru-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  color: var(--meru-primary);
+  transition: background-color 0.2s;
+}
+.meru-page-btn::before {
+  content: "";
+  inline-size: 16px;
+  block-size: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--meru-page-icon) center / contain no-repeat;
+  mask: var(--meru-page-icon) center / contain no-repeat;
+}
+a.meru-page-btn:hover { background-color: rgba(25, 118, 210, 0.04); }
+a.meru-page-btn:focus-visible { outline: none; background-color: rgba(25, 118, 210, 0.12); }
+.meru-page-btn[aria-disabled="true"] { color: rgba(0, 0, 0, 0.26); }
+/* Font Awesome Free 6 solid "chevron-left" and "backward-step", CC BY 4.0,
+ * https://fontawesome.com/license/free; mirrored for next and last */
+.meru-page-btn--prev, .meru-page-btn--next {
+  --meru-page-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l192 192c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L77.3 256 246.6 86.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-192 192z'/%3E%3C/svg%3E");
+}
+.meru-page-btn--first, .meru-page-btn--last {
+  --meru-page-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M267.5 440.6c9.5 7.9 22.8 9.7 34.1 4.4s18.4-16.6 18.4-29V96c0-12.4-7.2-23.7-18.4-29s-24.5-3.6-34.1 4.4l-192 160L64 241V96c0-17.7-14.3-32-32-32S0 78.3 0 96V416c0 17.7 14.3 32 32 32s32-14.3 32-32V271l11.5 9.6 192 160z'/%3E%3C/svg%3E");
+}
+.meru-page-btn--next::before, .meru-page-btn--last::before { transform: scaleX(-1); }
+.pagination ul.pages li.current { background-color: var(--meru-primary); border-color: var(--meru-primary); color: var(--meru-surface); }
+.pagination ul.pages li a:hover { background-color: var(--meru-surface-light); }
+
+#history .journal { border-block-end: 1px solid var(--meru-stroke-light); padding-block-end: 8px; }
+#history h4, div.journal h4 { color: var(--meru-text-low); font-size: 0.8125rem; }
+
+.progress td.closed { background: var(--meru-primary); }
+.progress td.done { background: var(--meru-primary-lighten-5); }
+
+.box table.list, .mypage-box table.list, #my-page .block table.list {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+input[type="submit"] + input[type="submit"], input[type="submit"] + input[type="button"], input[type="submit"] ~ a:not(.icon) { margin-inline-start: 12px; }
+
+#content > .contextual .drdn-content { inset-block-start: 52px; }
+#header #main-menu .menu-children li a { text-align: start; }
+
+/* Card actions (Quote, subtask and related-issue Add): MeruButton outlined,
+ * medium */
+div.issue .description > .contextual > a.icon, #issue_tree > .contextual > a.icon, #relations > .contextual > a.icon {
+  block-size: var(--meru-card-button-height);
+  padding-inline: var(--meru-card-button-padding-inline);
+  gap: 8px;
+}
+div.issue .description > .contextual > a.icon svg.icon-svg, #issue_tree > .contextual > a.icon svg.icon-svg, #relations > .contextual > a.icon svg.icon-svg { inline-size: 18px; block-size: 18px; margin-inline-start: -3px; }
+div.issue .description > .contextual, #issue_tree > .contextual, #relations > .contextual { margin-block-start: 0; }
+
+/* Reaction: MeruIconButton text variant, like Meru's Raise Exception and
+ * Comments: round, icon in on-surface-icon-primary-text grey, primary on hover */
+.reaction-button-wrapper a.reaction-button, .reaction-button-wrapper a.reaction-button:link, .reaction-button-wrapper a.reaction-button:visited {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: var(--meru-icon-button);
+  block-size: var(--meru-icon-button);
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--meru-icon);
+  background: transparent;
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+.reaction-button-wrapper a.reaction-button svg.icon-svg {
+  inline-size: var(--meru-icon-button-glyph);
+  block-size: var(--meru-icon-button-glyph);
+  stroke: currentColor;
+  margin: 0;
+}
+.reaction-button-wrapper a.reaction-button:hover, .reaction-button-wrapper a.reaction-button:focus-visible {
+  color: var(--meru-primary);
+  background-color: rgba(25, 118, 210, 0.04);
+  outline: none;
+}
+.reaction-button-wrapper a.reaction-button.reacted, .reaction-button-wrapper a.reaction-button.reacted:hover { color: var(--meru-primary); }
+.reaction-button-wrapper a.reaction-button.reacted svg.icon-svg { fill: currentColor; }
+.reaction-button-wrapper .reaction-count { color: inherit; }
+.journal-actions .reaction-button-wrapper a.reaction-button { min-inline-size: 32px; block-size: 32px; padding-inline: 6px; }
+.journal-actions .reaction-button-wrapper a.reaction-button svg.icon-svg { inline-size: 18px; block-size: 18px; }
+.reaction-button-wrapper a.reaction-button:not(.has-reactions) { padding-inline: 0; inline-size: var(--meru-icon-button); }
+.reaction-button-wrapper a.reaction-button:not(.has-reactions) .icon-label { display: none; }
+div.issue.details .reaction { margin-block-start: 0; font-size: 1rem; }

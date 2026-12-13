@@ -1,0 +1,24 @@
+@import url(/themes/meru/application.css);
+
+/* meru with Meru's "medium" MeruButton (36px) and 36px tabs at 14px, closer
+ * to the control sizes Redmine users know */
+:root {
+  --meru-tab-height: 36px;
+  --meru-tab-font-size: 0.875rem;
+  --meru-tab-padding-inline: 16px;
+  --meru-tab-min-width: 0;
+  --meru-menu-height: 48px;
+  --meru-button-height: 36px;
+  --meru-button-padding-inline: 16px;
+  --meru-button-font-size: 0.875rem;
+  --meru-button-icon: 18px;
+  --meru-icon-button: 36px;
+  --meru-icon-button-glyph: 18px;
+  --meru-more-button: 36px;
+  --meru-card-button-height: 30px;
+  --meru-card-button-padding-inline: 12px;
+  --meru-table-head-height: 40px;
+  --meru-topbar-height: 48px;
+  --meru-brand-logo-width: 126px;
+  --meru-brand-gap: 16px;
+}
