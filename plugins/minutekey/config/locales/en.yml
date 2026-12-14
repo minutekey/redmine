@@ -1,2 +1,4 @@
 en:
   permission_overwrite_conflicting_updates: Overwrite conflicting updates
+  button_ask_assistant: Ask Tenzing
+  text_assistant_work_ticket: "Work ticket %{id}"

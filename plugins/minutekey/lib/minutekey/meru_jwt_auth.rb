@@ -30,6 +30,12 @@ module Minutekey
         url
       end
 
+      # The Meru Assistant page, with its message box filled in with the prompt
+      def meru_assistant_url(prompt)
+        host = ENV['MERU_HOST'] || "#{ENV['WORKSPACE']}.meru.dev.minutekey.com"
+        "https://#{host}/#/assistant?prompt=#{ERB::Util.url_encode(prompt)}"
+      end
+
       # Get the Meru logout URL
       def meru_logout_url
         host = ENV['MERU_HOST'] || "#{ENV['WORKSPACE']}.meru.dev.minutekey.com"
