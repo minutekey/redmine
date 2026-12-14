@@ -4,6 +4,8 @@
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var root = document.documentElement;
+  root.classList.add('meru-js');
 
   function spriteUrl() {
     var use = document.querySelector('svg.icon-svg use[href*="icons"]');
@@ -217,8 +219,12 @@
   }
 
   function init() {
-    buildDrawer();
-    Array.prototype.forEach.call(document.querySelectorAll('span.pagination'), buildFooter);
+    try {
+      buildDrawer();
+      Array.prototype.forEach.call(document.querySelectorAll('span.pagination'), buildFooter);
+    } finally {
+      root.classList.add('meru-ready');
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

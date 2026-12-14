@@ -116,6 +116,11 @@ nav.top-menu {
 }
 nav.top-menu .general-menu { display: flex; align-items: center; gap: 4px; }
 nav.top-menu:has(.meru-nav-toggle) .top-menu__links { display: none; }
+/* theme.js marks <html> before the body parses; hiding until it finishes
+ * avoids a flash of the links and pager it replaces, and still shows them
+ * if the script never runs */
+html.meru-js:not(.meru-ready) nav.top-menu .top-menu__links,
+html.meru-js:not(.meru-ready) span.pagination { visibility: hidden; }
 .meru-nav-toggle {
   display: inline-flex;
   align-items: center;
@@ -342,6 +347,7 @@ body.has-main-menu #header { padding-block-end: var(--meru-menu-height); }
 #header #main-menu ul { padding-inline-end: calc(var(--meru-icon-button) + 16px); }
 #header #main-menu li:has(a#new-object) {
   position: absolute;
+  z-index: 50;
   inset-inline-end: 24px;
   inset-block-start: 50%;
   transform: translateY(-50%);
@@ -888,3 +894,44 @@ div.issue .description > .contextual, #issue_tree > .contextual, #relations > .c
 .reaction-button-wrapper a.reaction-button:not(.has-reactions) { padding-inline: 0; inline-size: var(--meru-icon-button); }
 .reaction-button-wrapper a.reaction-button:not(.has-reactions) .icon-label { display: none; }
 div.issue.details .reaction { margin-block-start: 0; font-size: 1rem; }
+
+/* The top-level parent (K2) adds nothing to the project title */
+#header h1 .breadcrumbs > a.root, #header h1 .breadcrumbs > a.root + .separator { display: none; }
+
+/***** Mobile (Redmine's flyout menu, below 900px) *****/
+/* responsive.css loads after the theme, hence the html prefix */
+@media screen and (max-width: 899px) {
+  html #header { box-shadow: var(--meru-shadow-2); }
+  html #header a.mobile-toggle-button, html #header a.mobile-toggle-button:hover { color: var(--meru-header-fg); }
+  html #project-jump .drdn-trigger { color: var(--meru-header-fg); font-weight: 500; }
+
+  html .flyout-menu {
+    color: var(--meru-text-high);
+    background-color: var(--meru-surface);
+    border-inline-start: 1px solid var(--meru-stroke-light);
+  }
+  html .flyout-menu a, html .flyout-menu a:link, html .flyout-menu a:visited, html .flyout-menu h4 { color: var(--meru-text-high); }
+  html .flyout-menu h3 {
+    color: var(--meru-text-low);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    background-color: var(--meru-surface-secondary);
+    border-block-color: var(--meru-stroke-light);
+  }
+  html .flyout-menu .icon svg, html .flyout-menu .icon-only svg, html .flyout-menu svg.icon-svg { stroke: var(--meru-icon); }
+  html .flyout-menu ul li a { border-block-start-color: var(--meru-stroke-light); }
+  html .flyout-menu ul li a:hover { background-color: rgba(144, 202, 249, 0.6); }
+  html .flyout-menu ul li a.selected {
+    background-color: var(--meru-surface-light);
+    color: var(--meru-primary-darken-3);
+    font-weight: 500;
+  }
+  html #content > .contextual > a, html p.buttons a {
+    padding-block: 0;
+    padding-inline: var(--meru-button-padding-inline);
+    border: 1px solid var(--meru-primary);
+    border-radius: 999px;
+  }
+  html #content > .contextual .drdn { padding: 0; border: 0; border-radius: 0; }
+  html .flyout-menu input[type='text'] { color: var(--meru-text-high); background-color: var(--meru-surface-secondary); }
+}
