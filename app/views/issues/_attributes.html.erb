@@ -936,7 +936,7 @@ $(document).ready(function() {
   const trackerName = $('h2').text().split(/\s#/)[0];
   const project = $('#project-jump > span').text();
 
-  if (project && ["EcoATM", "Pokemon"].includes(project))
+  if (project === "EcoATM")
     findInput("Field visits").prop("disabled", true);
 
   findInput('Grade').prop('disabled', true);
@@ -996,20 +996,6 @@ $(document).ready(function() {
       $dueDateInput.val(formatDate(date, dueDateFormat));
   }
 
-  const $ktEtaInput = findInput('KT ETA');
-  const ktEtaDateFormat = '%Y-%m-%d';
-
-  function getKtEta() {
-    return parseDate($ktEtaInput.val(), ktEtaDateFormat);
-  }
-
-  function setKtEta(date) {
-    if (!date)
-      $ktEtaInput.val('');
-    else
-      $ktEtaInput.val(formatDate(date, ktEtaDateFormat));
-  }
-
   const $statusSelect = findInput('Status', 'select');
   const statusNameToId = $statusSelect.find('option').get().reduce((optionMap, cv) => ({
     ...optionMap, [cv.textContent]: cv.value
@@ -1019,12 +1005,6 @@ $(document).ready(function() {
     const statusId = statusNameToId[name];
     $statusSelect.empty();
     $statusSelect.append(new Option(name, statusId, false, false));
-  }
-
-  function setImmutablePendingReason(name) {
-    const $pendingReasonSelect = findInput('Pending Reason', 'select');
-    $pendingReasonSelect.empty();
-    $pendingReasonSelect.append(new Option(name, name, false, false));
   }
 
   const $partsStatusInput = findInput('Parts Status', 'select');
@@ -1044,31 +1024,6 @@ $(document).ready(function() {
           default:
             setImmutableStatus("Feedback");
             adjustDueDate();
-        }
-        break;
-      case 'PokemonSupport':
-        switch (partsStatus) {
-          case 'Processed':
-            setImmutableStatus("Dispatched");
-            setImmutablePendingReason("");
-            addDaysToDueDate(4);
-            addDaysToKTEta(4);
-            break;
-
-          case 'Back Order':
-            setImmutableStatus("Feedback");
-            setImmutablePendingReason("Parts Back - Ordered");
-            break;
-
-          case 'Pending':
-            setImmutableStatus("Send Parts");
-            setImmutablePendingReason("Awaiting Parts");
-            break;
-
-          case 'Special Order':
-            setImmutableStatus("Feedback");
-            setImmutablePendingReason("Awaiting Parts");
-            break;
         }
         break;
     }
@@ -1111,7 +1066,7 @@ $(document).ready(function() {
   }
 
   function updateFieldVisits() {
-    if (project && ["EcoATM", "Pokemon"].includes(project)) {
+    if (project === "EcoATM") {
       const visits = findAllInputs("Dispatch Arrival")
         .filter($e => $e.val())
         .length;
@@ -1156,24 +1111,6 @@ $(document).ready(function() {
     updateFieldVisits(); // recalculating if there was an error
     $fieldVisits.prop('disabled', false); // this allows the value to be saved
   });
-
-  function addDaysToDueDate(days) {
-    const now = new Date();
-    const oneDayMs = 24*60*60*1000;
-    const currentDueDate = getDueDate() || now;
-    const msToAdd = oneDayMs * days;
-    if (currentDueDate.getTime() < now.getTime() + msToAdd)
-      setDueDate(new Date(now.getTime() + msToAdd));
-  }
-
-  function addDaysToKTEta(days) {
-    const now = new Date();
-    const oneDayMs = 24*60*60*1000;
-    const currentKtEta = getKtEta() || now;
-    const msToAdd = oneDayMs * days;
-    if (currentKtEta.getTime() < now.getTime() + msToAdd)
-      setKtEta(new Date(now.getTime() + msToAdd));
-  }
 
   function adjustDueDate() {
     const now = new Date();
