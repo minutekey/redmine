@@ -112,19 +112,7 @@ class ApplicationController < ActionController::Base
   def find_current_user
     user = nil
     unless api_request?
-      # Development-only auto-login via environment variable
-      if Rails.env.development? && ENV['DEV_AUTO_LOGIN'].present?
-        dev_username = ENV['DEV_AUTO_LOGIN']
-        user = User.active.find_by_login(dev_username)
-        if user
-          logger.info "[DEV] Auto-login as '#{dev_username}' via DEV_AUTO_LOGIN env var" if logger
-          start_user_session(user) unless session[:user_id] == user.id
-        else
-          logger.warn "[DEV] DEV_AUTO_LOGIN user '#{dev_username}' not found or inactive" if logger
-        end
-      end
-
-      if user.nil? && session[:user_id]
+      if session[:user_id]
         # existing session
         user =
           begin
@@ -132,12 +120,9 @@ class ApplicationController < ActionController::Base
           rescue
             nil
           end
-      elsif user.nil? && (jwt_user = try_meru_jwt_autologin)
-        # Meru JWT authentication
-        user = jwt_user
-      elsif user.nil? && (autologin_user = try_to_autologin)
+      elsif autologin_user = try_to_autologin
         user = autologin_user
-      elsif user.nil? && params[:format] == 'atom' && params[:key] && request.get? && accept_atom_auth?
+      elsif params[:format] == 'atom' && params[:key] && request.get? && accept_atom_auth?
         # ATOM key authentication does not start a session
         user = User.find_by_atom_key(params[:key])
       end
@@ -181,19 +166,6 @@ class ApplicationController < ActionController::Base
 
   def autologin_cookie_name
     Redmine::Configuration['autologin_cookie_name'].presence || 'autologin'
-  end
-
-  def try_meru_jwt_autologin
-    # Try to authenticate via Meru JWT cookie
-    if jwt_user = Redmine::MeruJwtAuth.authenticate_from_cookie(cookies)
-      reset_session
-      start_user_session(jwt_user)
-      return jwt_user
-    end
-    nil
-  rescue => e
-    logger.error "Error during Meru JWT authentication: #{e.message}" if logger
-    nil
   end
 
   def try_to_autologin
@@ -303,11 +275,11 @@ class ApplicationController < ActionController::Base
           if request.xhr?
             head :unauthorized
           else
-            redirect_to Redmine::MeruJwtAuth.meru_login_url(url)
+            redirect_to signin_path(:back_url => url)
           end
         end
         format.any(:atom, :pdf, :csv) do
-          redirect_to Redmine::MeruJwtAuth.meru_login_url(url)
+          redirect_to signin_path(:back_url => url)
         end
         format.api do
           if Setting.rest_api_enabled? && accept_api_auth?

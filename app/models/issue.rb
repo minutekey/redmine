@@ -64,7 +64,7 @@ class Issue < ApplicationRecord
   attr_writer :deleted_attachment_ids
   delegate :notes, :notes=, :private_notes, :private_notes=, :to => :current_journal, :allow_nil => true
 
-  validates_presence_of :subject, :project, :tracker, :category
+  validates_presence_of :subject, :project, :tracker
   validates_presence_of :priority, :if => Proc.new {|issue| issue.new_record? || issue.priority_id_changed?}
   validates_presence_of :status, :if => Proc.new {|issue| issue.new_record? || issue.status_id_changed?}
   validates_presence_of :author, :if => Proc.new {|issue| issue.new_record? || issue.author_id_changed?}
@@ -75,7 +75,6 @@ class Issue < ApplicationRecord
   validates :start_date, :date => true
   validates :due_date, :date => true
   validate :validate_issue, :validate_required_fields, :validate_permissions
-  validate :validate_assignee_present_on_status_change
 
   scope :visible, (lambda do |*args|
     joins(:project).
@@ -1036,6 +1035,10 @@ class Issue < ApplicationRecord
 
   # Returns true if this issue can be closed and if not, returns false and populates the reason
   def closable?
+    if descendants.open.any?
+      @transition_warning = l(:notice_issue_not_closable_by_open_tasks)
+      return false
+    end
     if blocked?
       @transition_warning = l(:notice_issue_not_closable_by_blocking_issue)
       return false
@@ -2111,11 +2114,5 @@ class Issue < ApplicationRecord
   def roles_for_workflow(user)
     roles = user.admin ? Role.all.to_a : user.roles_for_project(project)
     roles.select(&:consider_workflow?)
-  end
-
-  def validate_assignee_present_on_status_change
-    if status_id_changed? && !status.is_closed? && status_id != 1 && assigned_to_id.blank?
-      errors.add(:assigned_to_id, :blank, message: "must be specified when changing status")
-    end
   end
 end
