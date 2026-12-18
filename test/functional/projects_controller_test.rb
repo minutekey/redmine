@@ -750,7 +750,7 @@ class ProjectsControllerTest < Redmine::ControllerTest
       )
       assert_response :found
     end
-    project = Project.order('id desc').first
+    project = Project.order(id: :desc).first
     assert_equal 'inherited', project.name
     assert_equal parent, project.parent
     assert project.memberships.count > 0
@@ -920,6 +920,17 @@ class ProjectsControllerTest < Redmine::ControllerTest
     assert_select 'input[type=checkbox][name=?]', 'project[inherit_members]'
   end
 
+  def test_settings_of_subproject_should_not_show_inherit_members_checkbox
+    user = User.generate!
+    child = Project.find('private-child')
+    User.add_to_project(user, child, Role.generate!(:permissions => [:edit_project]))
+    @request.session[:user_id] = user.id
+
+    get(:settings, :params => {:id => 'private-child'})
+    assert_response :success
+    assert_select 'input[type=checkbox][name=?]', 'project[inherit_members]', :count => 0
+  end
+
   def test_settings_should_be_denied_for_member_on_closed_project
     Project.find(1).close
     @request.session[:user_id] = 2 # manager
@@ -1010,6 +1021,24 @@ class ProjectsControllerTest < Redmine::ControllerTest
     )
     assert_response :success
     assert_select "tr#member-#{member.id}"
+    assert_select 'div#tab-content-members a.icon-link-break', :text => 'Remove'
+  end
+
+  def test_settings_members_should_link_to_principals
+    user = User.generate!
+    user_member = User.add_to_project(user, Project.find(1))
+    group_member = User.add_to_project(Group.find(10), Project.find(1))
+    @request.session[:user_id] = 2
+    get(
+      :settings,
+      :params => {
+        :id => 'ecookbook',
+        :tab => 'members'
+      }
+    )
+    assert_response :success
+    assert_select "tr#member-#{user_member.id} td.name a[href=?]", "/users/#{user.id}", :text => user.name
+    assert_select "tr#member-#{group_member.id} td.name a[href=?]", '/groups/10', :text => 'A Team'
   end
 
   def test_settings_should_show_tabs_depending_on_permission

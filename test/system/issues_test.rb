@@ -34,6 +34,8 @@ class IssuesSystemTest < ApplicationSystemTestCase
       find('input[name=commit]').click
     end
 
+    assert_text /Issue #\d+ created./
+
     # find created issue
     issue = Issue.find_by_subject("new test issue")
     assert_kind_of Issue, issue
@@ -86,9 +88,10 @@ class IssuesSystemTest < ApplicationSystemTestCase
     fill_in field2.name, :with => 'CF2 value'
     assert_difference 'Issue.count' do
       page.first(:button, 'Create').click
+      assert_text /Issue #\d+ created./
     end
 
-    issue = Issue.order('id desc').first
+    issue = Issue.order(id: :desc).first
     assert_equal 'New test issue', issue.subject
     assert_equal 'New test issue description', issue.description
     assert_equal 'Low', issue.priority.name
@@ -125,9 +128,10 @@ class IssuesSystemTest < ApplicationSystemTestCase
     end
     assert_difference 'Issue.count' do
       find('input[name=commit]').click
+      assert_text /Issue #\d+ created./
     end
 
-    issue = Issue.order('id desc').first
+    issue = Issue.order(id: :desc).first
     assert_equal ['Dave Lopper', 'Some Watcher'], issue.watcher_users.map(&:name).sort
   end
 
@@ -141,6 +145,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
       attach_file 'attachments[dummy][file]', Rails.root.join('test/fixtures/files/testfile.txt')
       fill_in 'attachments[1][description]', :with => 'Some description'
       click_on 'Create'
+      assert_text /Issue #\d+ created./
     end
     assert_equal 1, issue.attachments.count
     assert_equal 'Some description', issue.attachments.first.description
@@ -163,9 +168,33 @@ class IssuesSystemTest < ApplicationSystemTestCase
       attach_file 'attachments[dummy][file]', Rails.root.join('test/fixtures/files/testfile.txt')
       fill_in 'attachments[1][description]', :with => 'Some description'
       click_on 'Create'
+      assert_text /Issue #\d+ created./
     end
     assert_equal 1, issue.attachments.count
     assert_equal 'Some description', issue.attachments.first.description
+  end
+
+  def test_pasting_image_beyond_max_attachments_at_once_should_show_error
+    set_tmp_attachments_directory
+    log_user('jsmith', 'jsmith')
+    visit '/projects/ecookbook/issues/new'
+    paste_image = lambda do
+      page.execute_script(<<~JS)
+        // 1x1 1-bit grayscale PNG image
+        const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQAAAAA3bvkkAAAACklEQVR42mNgAAAAAgAB5Sfe/AAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File([png], 'image.png', { type: 'image/png' }));
+        const event = new Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+        document.getElementById('issue_description').dispatchEvent(event);
+      JS
+    end
+    10.times { paste_image.call }
+    assert_selector '.attachments_fields > span', :count => 10
+    accept_alert(/maximum number of files that can be attached simultaneously \(10\)/) do
+      paste_image.call
+    end
+    assert_selector '.attachments_fields > span', :count => 10
   end
 
   def test_create_issue_with_new_target_version
@@ -181,10 +210,11 @@ class IssuesSystemTest < ApplicationSystemTestCase
           click_on 'Create'
         end
         click_on 'Create'
+        assert_text /Issue #\d+ created./
       end
     end
 
-    issue = Issue.order('id desc').first
+    issue = Issue.order(id: :desc).first
     assert_not_nil issue.fixed_version
     assert_equal '4.0', issue.fixed_version.name
   end
@@ -200,9 +230,10 @@ class IssuesSystemTest < ApplicationSystemTestCase
     end
     assert_difference 'Issue.count' do
       click_button('Create')
+      assert_text /Issue #\d+ created./
     end
 
-    issue = Issue.order('id desc').first
+    issue = Issue.order(id: :desc).first
     assert_equal 'new issue description', issue.description
   end
 
@@ -230,6 +261,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
     fill_in 'Form update CF', :with => 'CF value'
     assert_no_difference 'Issue.count' do
       page.first(:button, 'Submit').click
+      assert_text 'Successful update.'
     end
     assert page.has_css?('#flash_notice')
     issue = Issue.find(1)
@@ -245,6 +277,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
     page.find("#issue_status_id").select("Closed")
     assert_no_difference 'Issue.count' do
       page.first(:button, 'Submit').click
+      assert_text 'Successful update.'
     end
     assert page.has_css?('#flash_notice')
     assert_equal 5, issue.reload.status.id
@@ -267,6 +300,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
 
     click_on 'Submit'
 
+    assert_text 'Successful update.'
     assert_equal 3, Issue.find(2).attachments.count
   end
 
@@ -277,6 +311,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
       first('#content span.icon-actions').click
       first('#content a.icon-del').click
     end
+    assert_selector 'h2', text: 'Confirmation'
   end
 
   def test_remove_issue_watcher_from_sidebar
@@ -303,6 +338,19 @@ class IssuesSystemTest < ApplicationSystemTestCase
     page.first('a.issue-1-watcher').click
     assert page.first('#sidebar').has_content?('Watchers (1)')
     assert page.first('#sidebar').has_content?(user.name)
+  end
+
+  def test_context_menu_submenu_should_not_overflow_the_top_of_the_viewport
+    log_user('jsmith', 'jsmith')
+    page.current_window.resize_to(1024, 600)
+    visit '/issues'
+    # The menu does not fit below the click and is displayed above it
+    first('table.issues tr.issue td.updated_on').right_click
+    folder = find('#context-menu.reverse-y li.folder', text: 'Priority')
+    folder.hover
+    assert_operator page.evaluate_script('arguments[0].getBoundingClientRect().top', folder.find('ul')), :>=, 0
+  ensure
+    page.current_window.resize_to(1024, 900)
   end
 
   def test_watch_issue_via_context_menu
@@ -480,7 +528,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
       assert_current_path '/issues', :ignore_query => true
     end
 
-    copies = Issue.order('id DESC').limit(2)
+    copies = Issue.order(id: :desc).limit(2)
     assert_equal 4, copies[0].priority.id
     assert_equal 4, copies[1].priority.id
 
@@ -514,7 +562,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
       assert_current_path '/projects/onlinestore/issues', :ignore_query => true
     end
 
-    copies = Issue.order('id DESC').limit(2)
+    copies = Issue.order(id: :desc).limit(2)
     assert_equal 2, copies[0].project.id
     assert_equal 6, copies[0].priority.id
     assert_equal 2, copies[1].project.id
@@ -536,8 +584,8 @@ class IssuesSystemTest < ApplicationSystemTestCase
         click_link 'Apply'
       end
       # Check that Totals are not present in the reloaded page
-      assert !page.has_css?('p.query-totals')
-      assert !page.has_css?('span.total-for-estimated-hours')
+      assert page.has_no_css?('p.query-totals')
+      assert page.has_no_css?('span.total-for-estimated-hours')
     end
   end
 
@@ -591,7 +639,7 @@ class IssuesSystemTest < ApplicationSystemTestCase
       click_link('Feature')
     end
 
-    assert !page.has_css?('#trackers_description')
+    assert page.has_no_css?('#trackers_description')
     assert_equal "2", page.find('select#issue_tracker_id').value
   end
 
@@ -661,5 +709,40 @@ class IssuesSystemTest < ApplicationSystemTestCase
 
     # assert add notes form does not exist anymore for user without required permissions on the new project
     assert page.has_no_css?('#add_notes')
+  end
+
+  def test_preview_custom_field_on_bulk_edit_across_projects
+    field = IssueCustomField.create!(
+      :field_format => 'text',
+      :name => 'Long text with formatting',
+      :is_for_all => true,
+      :text_formatting => 'full',
+      :full_width_layout => '1',
+      :trackers => Tracker.all
+    )
+
+    log_user('admin', 'admin')
+
+    visit '/issues'
+    issue1 = Issue.find(1)
+    issue4 = Issue.find(4)
+    assert_not_equal issue1.project_id, issue4.project_id
+
+    find('tr#issue-1 input[type=checkbox]').click
+    find('tr#issue-4 input[type=checkbox]').click
+    find('tr#issue-1 td.updated_on').right_click
+    within('#context-menu') do
+      click_link 'Bulk edit'
+    end
+
+    assert_current_path '/issues/bulk_edit', :ignore_query => true
+
+    fill_in "issue_custom_field_values_#{field.id}", :with => 'Previewing **custom field** text'
+    first(:link, 'Preview').click
+
+    within("div#preview_issue_custom_field_values_#{field.id}") do
+      assert page.has_css?('strong', text: 'custom field')
+      assert page.has_content?('Previewing custom field text')
+    end
   end
 end

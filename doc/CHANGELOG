@@ -4,6 +4,1090 @@ Redmine - project management software
 Copyright (C) 2006-  Jean-Philippe Lang
 https://www.redmine.org/
 
+== 2026-12-02 v7.0.4
+
+=== [Accounts / authentication]
+
+* Defect #44787: Internal error when saving an email address with a long internationalized domain name
+
+=== [Code cleanup/refactoring]
+
+* Defect #44692: ApplicationHelperTest#test_wiki_textarea_stimulus_attributes tests are never run
+* Defect #44708: attachment_transaction_test.rb reopens AttachmentTest and disables transactional tests for all its tests
+* Defect #44709: PDF files in tmp/test/pdf are not deleted before running tests
+* Defect #44738: Random failures of IssuesControllerTest tests for sorting by spent time on MySQL
+* Defect #44751: Restore Redmine::Configuration.with settings when the block raises
+* Defect #44786: Random test failure in OauthProviderSystemTest#test_application_creation_and_authorization
+* Defect #44808: Random test failure in OauthProviderSystemTest#test_application_creation_and_authorization after clicking "Create"
+* Defect #44809: System tests fail with Chrome 158 because Capybara cannot reset sessions
+* Patch #44712: Update GitHub Actions workflows to Ubuntu 26.04
+
+=== [Custom fields]
+
+* Defect #24821: Custom field URL pattern with "mailto:" is rejected as invalid
+
+=== [Email receiving]
+
+* Defect #44765: Emails are lost when rdm-mailhandler.rb fails to contact Redmine because of an error such as a DNS failure or a timeout
+
+=== [Gems support]
+
+* Defect #44703: Tests using a Regexp with :match in assert_select fail with Nokogiri 1.19.5 and later
+* Defect #44705: SanitizationFilterTest#test_should_sanitize_html_strings fails with Nokogiri 1.19.5 and later
+* Patch #44704: Update Nokogiri to 1.19.7 or later
+
+=== [Issues]
+
+* Defect #44768: "Private by default" tracker setting overrides an explicitly specified public flag and the private flag of copied issues
+
+=== [Performance]
+
+* Defect #44724: Issue search with searchable custom fields is slow on MariaDB when searching within a project
+
+=== [REST API]
+
+* Defect #33744: REST API ignores null assigned_to_id when updating an issue
+
+=== [Rails support]
+
+* Patch #44711: Update Rails to 8.1.4.1
+
+=== [Security]
+
+* Defect #44737: Arbitrary file read in the preview of Microsoft Office and LibreOffice documents
+* Defect #44784: Authenticity token is written to server logs when opening the context menu
+* Defect #44814: Broken access control: reactions bypass view_private_notes on private journal notes (write + reactor disclosure)
+* Defect #44707: XSS in macros written in the title of links and images
+* Defect #44719: XSS in HTML export of all wiki pages via page title
+* Defect #44706: XSS in wiki pages with section edit links
+* Defect #44732: Insufficient file type validation of images embedded in PDF export
+* Defect #44762: ReDoS in Textile style attribute sanitization
+* Defect #44769: A forum message can be assigned to a board of a project the user has no permission on
+* Defect #44770: A time entry can be moved to a project where the user is not allowed to log time
+* Defect #44790: DoS and broken Gantt PNG export due to ImageMagick 7 percent escapes in names
+* Defect #44794: Chained custom field filters are not visibility scoped, so an anonymous user can read restricted User and Version custom field values
+* Defect #44813: Stored Cross-Site Scripting via PostSanitization HTML Re-parsing
+* Defect #44815: CSV issue import creates relations to issues the user cannot see
+* Defect #44817: Do not reveal the account state on the lost password form
+* Patch #44816: Filter the token parameter from logs
+
+=== [Text formatting]
+
+* Defect #44718: Links to headings containing quotes break after upgrading to Rails 8.1.4.1
+* Defect #44791: Code block copy button overlapping a right-floating TOC
+* Defect #44800: Memory leak when rendering code blocks
+
+=== [UI]
+
+* Defect #5908: Context menu submenus can extend beyond the window
+* Defect #44812: Assignee avatar is shrunk to half its width in the related issues of the roadmap on mobile
+* Patch #44810: Align activity entry elements to the top
+
+== 2026-11-01 v7.0.3
+
+=== [Accounts / authentication]
+
+* Defect #44654: OAuth API request returns 500 Internal Server Error for an inactive user
+* Defect #44673: "Lost password" function allows to set the same password again even if it was expired
+* Feature #44578: Invalidate sessions and autologin tokens when an email address is changed or deleted
+
+=== [Attachments]
+
+* Defect #44620: Partially written thumbnails may be served during generation or after a failure
+* Defect #44624: Ghostscript process is left running when PDF thumbnail generation times out (missing merge of #44378 in 7.0.2)
+
+=== [Calendar]
+
+* Defect #44643: Versions are shown twice (start and due date) without any visual distinction in the calendar
+
+=== [Code cleanup/refactoring]
+
+* Patch #44597: Avoid 60-second connection timeouts in webhook executor tests on macOS
+* Patch #44653: Remove leftover development hosts from the OAuth redirect URI HTTPS exemption
+* Patch #44690: Add public/assets to svn:ignore
+
+=== [Email notifications]
+
+* Defect #44619: "File added" notification fails for Japanese users when exactly two files are added
+* Defect #44650: NoMethodError in issue update notification when bulk deleting a parent issue and its subtask
+
+=== [Gantt]
+
+* Defect #44611: Gantt column resize handles are initially enabled in mobile view
+* Defect #44694: Missing expand/collapse icons for Gantt projects with only subprojects
+
+=== [Issues]
+
+* Defect #44579: Attachments added in a single update may be listed in the wrong order in the issue history on PostgreSQL
+* Defect #44680: Assignee is not added as a watcher when creating an issue with an assignee who has auto-watch for assigned issues enabled
+
+=== [News]
+
+* Defect #44361: Preview returns a 404 error on the cross-project news form
+
+=== [Performance]
+
+* Defect #44372: Chrome freezes for several minutes when opening pages with thousands of sortable items such as the custom fields list
+
+=== [Security]
+
+* Defect #44657: ReDoS in wiki macro argument parsing
+* Defect #44682: Reflected XSS in attachments#edit_all (unvalidated back_url)
+* Defect #44683: validate_back_url accepts URLs that browsers resolve to another host
+* Defect #44625: OAuth token scope is ignored in Project.allowed_to_condition
+* Defect #44644: OAuth token scopes are bypassed when creating projects
+
+=== [SCM]
+
+* Defect #44231: Mercurial repository support is broken with Mercurial 7.2 or later
+
+=== [Themes]
+
+* Defect #44240: Automatic asset precompilation (redmine_detect_update) fails to detect new assets whose files have older mtimes than the existing manifest
+
+=== [Time tracking]
+
+* Defect #44610: Spent time custom field value is deleted when a time entry is edited by a user who cannot see the field
+
+=== [Translations]
+
+* Patch #44563: Japanese translation update for webhook_secret_keep_info and webhook_disabled_info_html
+* Patch #44564: Bulgarian translation update for webhook_secret_keep_info and webhook_disabled_info_html
+* Patch #44573: Swedish translation update for 6.1-stable
+* Patch #44574: Swedish translation update for 7.0-stable
+* Patch #44606: Italian translation update for 6.1-stable
+* Patch #44607: Italian translation update for 7.0-stable
+* Patch #44677: Extra space before colon in en.yml key setting_password_required_char_classes
+
+=== [UI]
+
+* Defect #44645: Gravatar images are rendered without width and height attributes
+
+=== [Wiki]
+
+* Defect #44623: Wiki include() macro adds faulty "Edit this section"-links
+
+== 2026-09-30 v7.0.2
+
+=== [Administration]
+
+* Defect #44488: Info text for "Initials" fallback avatars shows Gravatar URL even when a custom avatar_server_url is configured
+* Patch #44559: User bulk lock/unlock does not run callbacks
+
+=== [Attachments]
+
+* Defect #44378: Ghostscript process is left running when PDF thumbnail generation times out
+* Defect #44556: No error is shown when pasting an image after the limit of attachments at once is reached
+
+=== [Code cleanup/refactoring]
+
+* Defect #44438: DateCalculationTest is not run by `rails test`
+* Defect #44527: Stubs of initialize_ldap_con in UserTest have no effect
+* Patch #44392: Replace IO.read with File.read
+* Patch #44455: Fix tests that fail when the date changes during a test run
+
+=== [Database]
+
+* Defect #44375: Concurrency problem in project deletion / project marking for deletion
+
+=== [Documentation]
+
+* Patch #44413: Document that Redmine does not start on Ruby 3.3.0
+
+=== [Email notifications]
+
+* Defect #44442: Large blank space before pre blocks in HTML email notifications
+
+=== [Issues]
+
+* Defect #44560: Issue creation fails when the default assignee is no longer assignable
+
+=== [LDAP]
+
+* Defect #44526: 500 error when the LDAP server is unreachable on macOS 26.7
+
+=== [Performance]
+
+* Defect #44372: Chrome freezes for several minutes when opening the possible values page of a key/value list custom field with thousands of values
+* Defect #44412: Themes with custom icons.svg slow down page rendering
+* Feature #44415: Reduce icon rendering time by caching sprite paths
+* Patch #44386: Avoid N+1 queries generated by Webhook#setable_projects
+
+=== [Plugin API]
+
+* Defect #37686: Plugin migrations are skipped or fail due to stale cached versions when a plugin is migrated more than once in the same process
+
+=== [Projects]
+
+* Defect #44462: Project list rows show the context menu cursor although no context menu is available
+
+=== [Rails support]
+
+* Patch #44523: Update Rails to 8.1.4
+
+=== [Security]
+
+* Defect #44467: Private/invisible issue subjects leaked via REST API `include=children`
+* Defect #44468: Private project names + role assignments leaked via `GET /groups/<id>.json?include=memberships`
+* Defect #44429: DOM-Based XSS via Clipboard HTML Paste
+
+=== [SCM]
+
+* Defect #27043: Subversion repositories with spaces in the root URL cause broken file and diff links on the revision page
+* Defect #44476: Fails to fetch revisions if a Git branch name contains a 40-character hexadecimal string
+
+=== [Translations]
+
+* Defect #44418: Fix typo in Japanese translation of mail_body_account_information_external
+
+=== [UI]
+
+* Defect #44408: Autocomplete popup appears off-screen when the caret is near the bottom of the viewport
+* Defect #44443: Top menu is thinner than expected when the user is not logged in
+* Defect #44445: Selected main menu tab looks detached from the content area due to gaps above and below it
+* Patch #44453: Add slightly rounded corners (3px) to top menu item highlights
+
+=== [UI - Responsive]
+
+* Feature #44444: Update the mobile header and flyout menu colors to match the redesigned desktop header
+
+=== [Webhooks]
+
+* Feature #44337: Add an administration page listing all webhooks
+
+== 2026-08-26 v7.0.1
+
+=== [Accounts / authentication]
+
+* Defect #44343: Deleting a user who has authorized an OAuth2 application fails with ActiveRecord::InvalidForeignKey
+* Defect #44360: Lost password page is unreachable by admins when two-factor authentication setup is required
+* Patch #44368: Revert removal of user scope in 2FA backup code lookup
+* Defect #44245: Password reset page exposes whether an email address is registered through different redirect behavior
+
+=== [Administration]
+
+* Defect #44273: Applications item is not highlighted in the administration menu
+* Defect #44289: No status icon is displayed after checking for plugin updates on the Plugins page
+* Feature #44268: Prevent browsers from autofilling the administrator's own password into the user account form
+
+=== [Attachments]
+
+* Defect #44216: Backport uploading files with excessively long extensions may fail
+* Defect #44225: Add and configure pandoc on GitHub Actions
+* Defect #44228: Uploading an attachment with a NUL byte in the filename causes an Internal Server Error
+* Defect #44335: PDF preview of .ai attachments triggers an automatic download
+
+=== [Code cleanup/refactoring]
+
+* Defect #44243: Fix RuboCop Style/ArrayIntersect offenses
+* Defect #44321: Random test failure in OauthProviderSystemTest due to incomplete sign out
+* Patch #44259: New context menu controller tests don't run with standard rake tasks
+* Patch #44265: WebhookTest occasionally hangs
+* Patch #44330: Convert CRLF line endings to LF in three test fixture files
+
+=== [Documentation]
+
+* Patch #44232: Document Ghostscript as an optional dependency in doc/INSTALL
+
+=== [Email notifications]
+
+* Defect #44220: Backport password reset security notification does not include IP address
+
+=== [Gantt]
+
+* Defect #44234: Gantt issue relation lines break when collapsing objects
+
+=== [Issues]
+
+* Defect #44258: Deleting an issue journal (note) shifts #note-N anchors of later journals, breaking existing links
+
+=== [Performance]
+
+* Defect #44348: Formatting a text is much slower in 7.0.0 when its container has many attachments
+
+=== [Permissions and roles]
+
+* Patch #44328: Reading issue categories should be granted by view_issues, not manage_categories
+
+=== [REST API]
+
+* Feature #44353: Add project to wiki page list API response
+
+=== [Rails support]
+
+* Patch #44303: Update Rails to 8.1.3.1
+
+=== [SCM]
+
+* Defect #44223: Setup Subversion and Mercurial on GitHub Actions
+* Defect #44354: GitAdapterTest#test_diff_path_invalid fails with Git 2.55.0
+
+=== [Security]
+
+* Patch #44371: Filter key parameter from logging
+* Defect #44249: API requests can affect a user's session and circumvent security policies
+* Defect #44308: Stored XSS in Redmine Textile Formatter via <notextile> Tag-Restoration ("Frankenstein tag")
+* Defect #44309: Nested issue-relations endpoints bypass source issue visibility
+* Defect #44310: Child project inherit_members updates bypass member-management authorization
+
+=== [Text formatting]
+
+* Defect #13723: Collapse doesn't work with section edit link
+
+=== [Third-party libraries]
+
+* Defect #44294: Charts are broken: empty app/assets/javascripts/chart.min.js shadows vendor/javascript/chart.min.js
+
+=== [Translations]
+
+* Defect #44277: Translation missing: text_users_remove_from_group_confirmation
+* Defect #44291: Fix typos and inconsistent "e-mail" spelling in Czech translation
+* Patch #44323: French translation update for 7.0-stable
+
+=== [UI]
+
+* Defect #44221: "Selected Columns" checkbox does not enable or disable the column lists on the new Gantt query form
+* Defect #44318: Tab bar wraps to a semi-visible second row when the tabs are wider than 2000px
+* Defect #44351: Fix top menu position in Classic theme
+* Patch #44293: Add a caret to the account menu to indicate it opens a dropdown
+* Patch #44341: Increase top menu hover highlight by increasing the padding of the elements
+
+== 2026-06-30 v7.0.0
+
+=== [Accounts / authentication]
+
+* Feature #43808: Change default admin email to admin@dummy.invalid for clarity
+* Feature #44052: Enable sudo mode by default
+
+=== [Administration]
+
+* Feature #44062: Add an Environment heading to the admin information page
+
+=== [Attachments]
+
+* Defect #44029: Wide tables in attachment preview overflow the container border
+* Defect #44126: SVG attachments are displayed as XML source instead of image previews
+* Defect #44186: Uploading files with excessively long extensions may fail
+* Feature #8959: Preview support for Microsoft Office and LibreOffice Writer files
+* Feature #22483: Show PDF attachments and repo entries instead of downloading them
+* Feature #43943: AVIF images support
+
+=== [Calendar]
+
+* Feature #43728: Change calendar today indicator from yellow background to blue date circle
+
+=== [Code cleanup/refactoring]
+
+* Defect #42408: Typo in Javascript function name 'toggleExpendCollapseIcon': s//Expend/Expand
+* Patch #42737: Replacing html-pipeline with Loofah for HTML Filtering
+* Patch #43206: Remove deprecated icon-* classes from stylesheets
+* Patch #43276: Replace the use of form.text_area with form.textarea
+* Patch #43289: Incorrect comments_count value in News fixture for news_001
+* Patch #43321: Remove deprecated method ApplicationHelper#render_if_exist
+* Patch #43388: Remove CSS hacks for Internet Explorer
+* Patch #43429: Remove unused method addable_watcher_users from acts_as_watchable.rb
+* Patch #43643: Align the Textile processing approach with CommonMark by using Loofah
+* Patch #43702: Remove unused CSS rules
+* Patch #43745: Move parse_hires_images and parse_inline_attachments to scrubbers
+* Patch #43802: Avoid using non-reserved domain names in examples and tests
+* Patch #44074: ignored and unnecessary scope in twofa token lookup
+* Patch #44117: Remove obsolete .hgignore file
+* Patch #44169: Refactor context menus controller to namespaced sub-controllers
+* Patch #44195: Add `__pycache__` directory to .gitignore
+
+=== [Custom fields]
+
+* Feature #44129: Allow relative default values for date format custom fields
+
+=== [Documentation]
+
+* Patch #43800: Add local license files under doc/licenses for bundled third-party components
+* Patch #43822: Use logical CSS property in CommonMark help examples for RTL support
+* Patch #43931: Remove .github/PULL_REQUEST_TEMPLATE.md as pull requests are disabled
+
+=== [Email notifications]
+
+* Defect #38513: Incorrect case of MIME-Version email header field name
+* Defect #44173: Password reset security notification does not include IP address
+* Feature #2716: User option to automatically add assignee to watchers
+* Feature #37978: Add a mail notification option for watched objects only
+
+=== [Filters]
+
+* Defect #38055: Filter operator "doesn't contain" on custom fields ignores issues with no value
+
+=== [Gantt]
+
+* Feature #43397: Organize Gantt chart code by separating it into views and Stimulus controllers
+* Feature #43678: Improve Gantt chart behavior in RTL environments
+
+=== [Gems support]
+
+* Patch #43323: Update RuboCop Performance to 1.26
+* Patch #43324: Update Rubyzip to 3.4
+* Patch #43395: Update roadie-rails to 3.4
+* Patch #43396: Update propshaft to 1.3
+* Patch #43408: Update Commonmark gem to 2.5
+* Patch #43437: Update RuboCop to 1.88
+* Patch #43438: Update RuboCop Rails to 2.34
+* Patch #43465: Update pg gem to 1.6
+* Patch #43466: Update sqlite3 gem to 2.9
+* Patch #43472: Update Mail gem to 2.9
+* Patch #43594: Update Commonmarker gem to 2.8
+* Patch #43981: Update net-ldap to 0.20
+* Patch #44032: Update Trilogy gem to 2.12
+* Patch #44139: Update Rouge to 5.0
+* Patch #44200: Update I18n gem to 1.15
+
+=== [Groups]
+
+* Patch #43640: Improve Group Controller – Enable Adding/Removing Multiple Users from Users View
+
+=== [Hook requests]
+
+* Patch #43084: Add view_issues_edit_top hook to customize the issue editing form
+
+=== [I18n]
+
+* Feature #4507: Make first and last name field order follow Users display format setting
+* Patch #44065: Remove unused i18n keys
+
+=== [Importers]
+
+* Defect #41434: CSV import fails on CRLF files when first row has quoted field with newline
+* Feature #43363: Improve error message display in imports view
+* Feature #43918: Deprecate broken Mantis and Trac migration rake tasks
+
+=== [Issues]
+
+* Feature #9432: Default value for the private issue flag
+* Feature #31518: Default due date for new issues with configurable offset from today
+* Feature #43085: Scroll to notes section instead of top of edit form when quoting issue content
+* Feature #43885: Align issue previous/next link styling with pagination buttons
+* Feature #43895: Disable "Use current date as start date for new issues" by default for new installations
+* Feature #43969: Add icons to Add links in Subtasks and Related issues sections of the issue view
+* Feature #43996: Add setting to choose users/groups order in assignee dropdown
+* Feature #44015: "Users by group" display option for assignee drop-down
+
+=== [Issues filter]
+
+* Feature #43968: Allow 0:45h time span format input in the estimated_hours and spent_time filter of IssueQuery
+
+=== [Issues list]
+
+* Feature #43615: Right-align all time-tracking columns in Issues list
+
+=== [Performance]
+
+* Defect #43742: Missing #wrapper positioning may increase reflow cost
+* Defect #43838: User mentions using the @login syntax cause performance issues when rendering content on instances with a large number of users.
+* Feature #43957: Improve workflow update performance
+* Feature #44194: Cache user mention autocomplete responses to reduce redundant requests
+* Patch #43934: Optimize `Issue#visible_journals_with_index` preload to skip user email_address when Gravatar is disabled
+* Patch #44190: Improve @mention performance by limiting initial suggestions
+
+=== [Project settings]
+
+* Feature #44013: Add links to groups in the project Settings > Members tab
+
+=== [Projects]
+
+* Feature #37480: CSV export of project memberships
+* Feature #43818: Show warning for closed projects on all project pages not only on Overview
+
+=== [REST API]
+
+* Defect #44152: Custom Fields API does not return visible roles for custom fields other than issue custom fields
+* Defect #44165: Basic authentication challenge is sent for API key authentication failures
+* Feature #43569: Adds project to wiki page API response
+* Feature #43938: Track last usage of API and Atom access keys
+* Feature #44153: Include associated projects in issue custom fields API response
+
+=== [Rails support]
+
+* Feature #43205: Update to Rails 8
+
+=== [Roadmap]
+
+* Feature #39882: Highlight selected version on the Roadmap view
+
+=== [Ruby support]
+
+* Feature #43650: Ruby 4.0 support
+
+=== [SCM]
+
+* Defect #43965: "Previous" and "Next" links in changeset view do not match the changeset list order
+* Patch #42762: Improve Git/Mercurial revision graph on the repository page
+
+=== [Text formatting]
+
+* Feature #42444: Allow use of the CSS text-decoration property in text formatting
+* Feature #43950: Add support for pasting spreadsheet tables as CommonMark/Textile tables in wiki textareas
+* Feature #44061: Support Tab/Shift+Tab indentation of selected textarea lines in CommonMark Markdown
+
+=== [Third-party libraries]
+
+* Patch #43845: Remove the Raphael.js dependency by switching to SVG API
+* Patch #44018: Update Chart.js to 4.5.1 and migrate to ES Modules
+* Patch #44038: Update Tabler Icons to v3.43.0
+
+=== [Time tracking]
+
+* Feature #15167: Hide unused Options section in spent time report
+* Feature #43948: Allow 0:45h time span format input in the hours filter of TimeEntryQuery
+
+=== [UI]
+
+* Defect #25114: Context menu is mispositioned when `#content` is relatively positioned by themes
+* Defect #43588: Right column in issue view uses splitcontentleft CSS class instead of splitcontentright
+* Defect #43876: Text in select, input, and button is clipped due to fixed height when font size is increased
+* Feature #31353: Replace user related links in the top menu bar with a proper user menu.
+* Feature #34917: Use "Remove" instead of "Delete" for non-destructive unlink/removal action labels
+* Feature #43256: Introduce Open Color to unify and standardize CSS colors
+* Feature #43279: Simplify fieldset borders in issue edit form
+* Feature #43381: Improve visibility of error message during file upload
+* Feature #43390: Remove avatars-on / avatars-off classes from body element
+* Feature #43506: Declare text direction on HTML element for better RTL/LTR styling support
+* Feature #43515: Improve RTL layouts by removing rtl.css and integrating its overrides into application.css using CSS logical properties
+* Feature #43563: Increase top padding of div#content to improve visual spacing and readability
+* Feature #43575: Clean up box-like UI elements by adjusting borders and padding
+* Feature #43658: Add "Color" to the list of default gravatar options
+* Feature #43700: Improve RTL layout support by replacing physical CSS properties with logical ones in core CSS files
+* Feature #43797: Show file-type icons instead of paperclip icons in attachment lists
+* Feature #43805: Update file-type icons for additional MIME types
+* Feature #43824: Improve usability and visual appearance by increasing page-side spacing
+* Feature #43825: Preserve checkbox selection in user search dialogs
+* Feature #43836: Unify spacing around section separators on issue details page
+* Feature #43937: Redesign the header with a navigation bar and lighter visual weight
+* Feature #43988: Align sidebar selected link color with the main menu indicator
+* Feature #44071: Make context menu width flexible to avoid wrapping labels
+* Patch #44111: Improve layout consistency of roadmap, news, and documents index pages
+
+=== [Webhooks]
+
+* Feature #29664: Webhook triggers in Redmine
+
+=== [Wiki]
+
+* Feature #43978: Export all Wiki pages as ZIP archive
+
+== 2026-06-15 v6.1.3
+
+=== [Code cleanup/refactoring]
+
+* Defect #43985: Flaky IssuesSystemTest caused by `!page.has_css?`
+* Defect #44010: Too much INFO log of asset paths when starting Rails
+* Defect #44072: OauthProviderSystemTest#test_application_creation_and_authorization fails randomly
+* Patch #44073: TimeEntryTest#test_should_not_accept_closed_issue fails randomly depending on locale
+
+=== [Documentation]
+
+* Defect #43906: Wiki help does not display localized content for locales with a region subtag
+* Defect #43920: German and Tamil CommonMark wiki help pages lack the Alerts section
+* Patch #43447: Update INSTALL document to mention additional_environment.rb
+* Patch #43896: Remove obsolete db:migrate:upgrade_plugin_migrations step from doc/UPGRADING
+* Patch #43897: Use `bin/rails` instead of `rake` in documentation
+* Patch #43929: German translation for Alerts section on CommonMark wiki help page
+* Patch #43930: Add blockquote formatting in CommonMark wiki help pages
+
+=== [Issues]
+
+* Defect #44042: Watchers section in the sidebar is incorrectly updated when watching a subtasks or related issue via context menu
+
+=== [Projects]
+
+* Defect #43910: Projects with the identifiers "autocomplete" or "bulk_destroy" cannot perform some operations
+
+=== [REST API]
+
+* Defect #43698: ArgumentError occurs on /oauth/authorize when REST API is disabled
+
+=== [Rails support]
+
+* Patch #43909: Update Rails to 7.2.3.1
+
+=== [SCM]
+
+* Defect #43964: `IconsHelper#scm_change_icon` ignores passed options
+* Patch #43966: Tighten SVN repository URL validation
+
+=== [Security]
+
+* Patch #43986: Improve the `config.filter_parameters` setting
+* Defect #43951: Bulk attachment download bypasses View files permission for project/version attachments
+* Defect #44109: PreAuth leak name of private Projects
+* Defect #44118: Any project member with add_issue_notes permission can add notes to private issues they cannot view, via the MailHandler reply dispatch
+* Defect #44138: Stored XSS in Textile formatter due to restore_redmine_links
+* Defect #44145: PostScript execution in Redmine::Thumbnail.generate via %% DSC-comment prefix
+* Defect #44146: Time-entry API hidden custom-field leak
+* Defect #44174: OAuth scope enforcement bypass in user account
+
+=== [Translations]
+
+* Defect #43921: Tamil CommonMark help page incorrectly translates CSS property names
+* Patch #43922: Japanese translation update for `recent_pages` macro help on `project` and `include_subprojects` options
+* Patch #44005: Fix French translation of label_auto_watch_on_issue_created
+
+=== [UI]
+
+* Defect #43984: Current page background in pagination overflows its border
+* Defect #44069: Remove redundant underline from abbr elements
+* Defect #44127: Replace legacy group avatar icon with SVG
+* Defect #44170: Toggling between board and list in projects query do not work properly
+
+== 2026-03-16 v6.1.2
+
+=== [Calendar]
+
+* Defect #43718: Issue beginning/ending arrows should be flipped in RTL calendars
+
+=== [Code cleanup/refactoring]
+
+* Patch #43649: Remove MySQL 5.7-related comments from database.yml.example
+* Patch #43713: Add missing entries "apps" and "shield-check" to icon_source.yml
+* Patch #43872: Update GitHub Actions workflow dependencies
+
+=== [Database]
+
+* Patch #43668: Serialize address limit checks during email_addresses#create
+
+=== [Issues]
+
+* Defect #33610: Submitting the issue edit form without changes unexpectedly updates updated_on
+* Feature #43837: Add a hint to the issue relation add form that clarifies multiple comma-separated issue IDs are accepted
+
+=== [Issues filter]
+
+* Patch #43736: author.group filter test fix
+
+=== [Issues list]
+
+* Defect #31972: An empty group_count badge is displayed when grouped with created_on
+
+=== [Performance]
+
+* Defect #43651: Searching issues with searchable custom fields causes a performance regression on MySQL
+
+=== [Permissions and roles]
+
+* Feature #43659: Set minimum width for Permission column in permission report
+
+=== [Security]
+
+* Defect #43661: Unsafe eval usage in AttachmentsHelper
+* Defect #43690: Directory Traversal via Backslash-Separated Paths in Filesystem SCM
+* Defect #43691: DOM (Stored) XSS in @mention autocomplete via unescaped user name
+* Defect #43692: LDAP Injection (Unescaped Input in LDAP Search Filter)
+* Defect #43694: DOM XSS: HTML Injection via Custom Field Name in Query Filter Generation
+* Defect #43830: User who is allowed to view only their own time entries can retrieve other users’ time entry details by directly specifying the TimeEntry ID via the REST API
+* Defect #43840: Update Nokogiri to 1.19.1
+
+=== [Text formatting]
+
+* Defect #40918: Wiki "Edit this section" does not extract SeText headings correctly in CommonMark Markdown
+* Defect #43662: Cursor may move to incorrect position when pasting inline images from clipboard
+
+=== [Themes]
+
+* Feature #43087: Allow to change icons sprites from theme
+
+=== [UI]
+
+* Defect #43664: Project menu tab left/right buttons are broken in RTL layout
+* Defect #43672: Indent icons for subtasks and subprojects in list tables are misplaced in RTL layout
+* Defect #43674: Unintended global `ol` styling in changeset CSS
+* Defect #43675: "Add filter" dropdown in query form appears on the wrong side in RTL layout
+* Defect #43714: Arrow buttons for Available/Selected columns are misleading in the issues query form on RTL layouts
+* Defect #43715: Project selector does not indent subprojects in RTL layout
+* Defect #43804: Custom field preview does not work on bulk issue edit
+* Defect #43869: Default assignee selected by category is not shown in UI
+
+=== [Wiki]
+
+* Feature #43631: Add "include_subprojects" parameter to recent_pages macro to include pages from subprojects
+
+== 2026-01-05 v6.1.1
+
+=== [Administration]
+
+* Defect #43282: Locked users are not shown in gray in the user list
+
+=== [Code cleanup/refactoring]
+
+* Defect #43441: Fix failures in test/system/issues_test.rb
+* Patch #43257: Remove unused files related to the quote reply feature
+* Patch #43638: Update copyright year to 2026
+
+=== [Custom fields]
+
+* Defect #43409: Progress bar custom field shows only "%" instead of "0%" when value is nil
+* Defect #43521: Saving a custom field fails with 500 when regular expression is invalid
+
+=== [Documentation]
+
+* Defect #43491: Fix incorrect link for the Japanese CommonMark Quick Reference
+
+=== [Email notifications]
+
+* Defect #43420: Markdown alerts are missing styling in email notifications
+
+=== [Gems support]
+
+* Defect #43609: Tests fail with minitest 6.0
+
+=== [I18n]
+
+* Defect #43522: "Ratio interval" custom field label is not localized
+* Patch #43379: Localize default commonmark alert titles (note, tip, warning, caution and important)
+
+=== [Issues list]
+
+* Defect #43283: Overdue due date text does not turn light gray when issue is selected
+* Defect #43603: Delete link is missing from the context menu when using a relative URL root
+
+=== [No category]
+
+* Patch #43275: Remove continue-on-error: true from the system test job in GitHub CI
+
+=== [Rails support]
+
+* Patch #43633: Update Rails to 7.2.3
+
+=== [Security]
+
+* Defect #43451: PostScript disguised as PDF can lead to arbitrary file operations via thumbnail generation
+* Defect #43634: Authorization bypass in Redmine allows modification of attachment metadata on invisible issues
+* Defect #43635: Authorization bypass in Redmine allows deletion of attachment on invisible issues external
+
+=== [SCM]
+
+* Defect #43525: "label_added" is not translated in the repository revision view legend
+
+=== [Text formatting]
+
+* Defect #43526: When using the include macro in the project description, an execution error occurs in the project list (list view)
+* Defect #43612: Inline code rendering does not preserve multiple spaces
+* Feature #43234: Enable CJK-friendly emphasis extension for CommonMark
+* Feature #43425: Update colors of Markdown "Warning" and "Caution" alerts to be consistent with standards
+* Patch #43328: List marker missing when regular items and task list items are mixed
+
+=== [Translations]
+
+* Patch #43326: Bulgarian translation update for 6.1-stable
+* Patch #43370: Russian translation update for 6.1-stable
+* Patch #43400: Japanese translation update for 6.1-stable
+* Patch #43433: Persian translation update for 6.1-stable
+* Patch #43490: Japanese translation update (jstoolbar-ja.js) for 6.0-stable
+* Patch #43493: Japanese translation update (field_ratio_interval and setting_issue_done_ratio_interval)
+* Patch #43620: Italian translation update for 6.1-stable
+* Patch #43630: Traditional Chinese translation update for 6.1-stable
+
+=== [UI]
+
+* Defect #41680: Incorrect label/value order on the issue view in RTL layout
+* Defect #43265: Automatic list marker does not work for task list items
+* Defect #43378: Column headers are slightly shifted to the right in tables in list views
+* Defect #43422: File format custom fields use legacy download icon instead of SVG icon
+* Defect #43492: Initials avatar shrink in the Activity view when event titles are long
+* Defect #43504: Unexpected file name shown when hovering over a link in the Files column
+* Defect #43507: Markdown alerts do not respect RTL text direction
+* Defect #43509: Avatar in issue view is positioned incorrectly in RTL layout
+* Defect #43510: Reaction buttons are positioned incorrectly in RTL layout
+* Defect #43511: "Lost password" link in login form is positioned incorrectly in RTL layout
+* Defect #43512: Copy button on code blocks is positioned incorrectly in RTL layout
+* Defect #43514: Legacy icons still displayed alongside new SVG icons on some RTL pages
+* Defect #43520: Repository browser does not indent directory hierarchy in RTL layout
+* Defect #43523: Avatar layout breaks for initials icon in user import completion page
+* Defect #43527: Login and Email columns are unexpectedly center-aligned on the Users page since Redmine 5.1
+* Defect #43591: Context menu is hidden behind sidebar in RTL layout
+* Defect #43592: Ajax indicator is broken in RTL layouts
+* Feature #43280: Improve visual distinction of link presence in SVG icons
+
+=== [Wiki]
+
+* Patch #43372: Allow macro recent_pages to display pages from a specific  project
+
+== 2025-09-21 v6.1.0
+
+=== [Accounts / authentication]
+
+* Feature #42880: Make 'auto watch issues' default user settings configurable
+
+=== [Activity view]
+
+* Feature #42041: Increase the maximum description length to 240 characters in the Activity view
+* Feature #42043: Abbreviate quoted text in descriptions in Activity view
+* Feature #43221: Unify Activity date header color with the issue journal header
+
+=== [Administration]
+
+* Feature #42441: Improve error message on role deletion by listing projects using the role
+* Patch #41560: Improve clarity of translations in Self-registration settings
+
+=== [Attachments]
+
+* Feature #42133: Refactor thumbnail markup for improved structure and semantics
+
+=== [Code cleanup/refactoring]
+
+* Patch #35648: Changelog generator should allow merging two or more versions
+* Patch #42124: Refactor `Member#role_ids=` method for improved clarity and efficiency in removing obsolete member roles
+* Patch #42515: Reimplement partial quote feature using Stimulus
+* Patch #42602: Replaces deckar01-task_list with commonmarks tasklist extension
+* Patch #42859: Remove custom Redmine::I18n::Backend
+* Patch #42934: Add model/controller generators tests
+* Patch #43130: Fix random test failures by calling Setting.clear_cache after all tests
+
+=== [Custom fields]
+
+* Feature #42335: "Progress bar" custom field format
+
+=== [Database]
+
+* Feature #42675: Add support for Trilogy adapter, a MySQL-compatible database adapter
+
+=== [Documentation]
+
+* Patch #43215: Add Japanese CommonMark Markdown help
+
+=== [Email receiving]
+
+* Feature #41738: Allow IMAP4 email receiving to skip SSL certificate verification with `ssl=force` option
+
+=== [Gems support]
+
+* Defect #37394: commonmarker gem is marked optional but required at runtime
+* Feature #42510: Add Stimulus as a JavaScript framework
+* Patch #40197: Update commonmarker to 2.3.0
+* Patch #41723: Update roadie-rails to 3.3
+* Patch #41761: Update Rubocop Performance to 1.25
+* Patch #41865: Update SQLite3 gem to 2.5
+* Patch #41884: Update RuboCop to 1.76
+* Patch #41964: Update Nokogiri to 1.18
+* Patch #42044: Update Rubocop Rails to 2.32
+* Patch #42071: Update rubyzip to 2.4
+* Patch #42104: Update MiniMagick to 5.2
+
+=== [Issues]
+
+* Feature #42073: Remove navigation parameters from issue detail URLs after updates
+* Feature #42477: Configurable columns for the lists of child and related issues
+
+=== [No category]
+
+* Patch #43229: Update database versions on Github CI
+
+=== [Performance]
+
+* Defect #35927: Slow loading of /time_entries/new
+* Feature #42077: Optimize activity view performance through association preloading for journals
+* Feature #42121: Optimize Version#wiki_page method
+* Feature #42144: Optimize IssuesController#show by skipping time tracking queries when disabled
+* Feature #42150: Optimize TimeEntryActivity#default_activity_id method by introducing early returns to reduce SQL queries
+* Feature #42555: Adds the Bullet gem to detect query problems such as N+1 and improve performance
+* Feature #42589: Optimize watchers list rendering by eager loading email addresses
+* Feature #42663: Optimize Gantt chart rendering by reducing version-related queries
+* Feature #42671: Avoid unnecessary SQL query for subprojects in ProjectsController#show when project has no children
+* Feature #42673: Optimize `Version::FixedIssuesExtension#issues_progress` by avoiding repeated `Issue#closed?` calls
+* Feature #42681: Avoid unnecessary SQL queries by reordering conditions in Gantt version subject rendering
+* Feature #42682: Optimize the rendering of versions on the roadmap by preloading the email addresses of issue assignees
+* Patch #43208: Reduce requests sent for issue numbers, usernames, and Wiki page name autocompletion
+* Patch #43214: Optimize Project.allowed_to_condition by replacing `projects.status <> ...` with `projects.status IN (...)`
+
+=== [Projects]
+
+* Defect #41975: Uniqueness of Project model fields is not checked sufficiently
+
+=== [REST API]
+
+* Feature #24808: OAuth2 support for Redmine API Apps (OAuth2 Provider)
+
+=== [Ruby support]
+
+* Feature #41976: Ruby 3.4 support
+* Patch #42496: Drop support for Ruby 3.1
+
+=== [SCM]
+
+* Feature #33784: Update Mercurial repository support to be compatible with Python 3 and remove support for Mercurial < 5.1
+
+=== [Text formatting]
+
+* Feature #38501: recent_pages macro that displays a list of recently updated Wiki pages
+* Feature #38504: Display pasted images in appropriate size on HiDPI displays
+* Feature #42603: Enable commonmark alert extension
+
+=== [Time tracking]
+
+* Feature #13596: Add setting to allow/deny time logging on closed issues
+
+=== [Translations]
+
+* Defect #42580: Array#to_sentence produces incorrect output due to missing translation keys
+* Patch #43106: Add translation to imports/show
+
+=== [UI]
+
+* Defect #42818: Unnecessary margin below icons on the board-style projects page
+* Feature #5953: Copy RSS/REST API keys to clipboard
+* Feature #29214: Button to copy `pre` code block content to the clipboard
+* Feature #29824: Add user initials when Gravatar is disabled
+* Feature #31531: Change quote note icon to quotation mark icon
+* Feature #35616: Remove "Delete" from the context menu for related issues and subtasks
+* Feature #40588: Add new setting "JavaScript based table sorting in wiki content " to disable table sort
+* Feature #40744: Refresh history tabs look and feel
+* Feature #41725: Add SVG icons sample view
+* Feature #41910: Bold current user's name in Assignee and Author columns on issues list
+* Feature #42305: Changes watch button icon to eye image to align icon with function and improve visual clarity
+* Feature #42598: Drop Atom icon in "Also available in" links
+* Feature #42623: Adds initials to the list of default Gravatar options
+* Feature #42630: Introduce reaction feature to issues, notes, news, and forums
+* Feature #42684: Add a sticky header to keep the issue subject visible on scroll
+* Feature #43095: Support automatic list marker insertion in textareas
+* Patch #42966: Replace legacy loader.gif with SVG icon in attachment upload form and in ajax indicator
+* Patch #42972: Refactor and unify the structure of journals, replies and comments
+
+=== [UI - Responsive]
+
+* Defect #38795: Submit button incorrectly displayed in the middle of the form on mobile view
+
+== 2025-09-21 v6.0.7
+
+=== [Administration]
+
+* Defect #43174: CookieOverflow error when deleting a tracker used by many projects
+
+=== [Code cleanup/refactoring]
+
+* Patch #43035: Remove empty rubyonrails.yml on 6.0-stable branch
+
+=== [Documentation]
+
+* Defect #43204: Adds missing documentation for issue macro to fr and ru languages
+
+=== [Gantt]
+
+* Defect #43014: Content in selected columns overflows to the right in Gantt chart
+
+=== [Importers]
+
+* Defect #42957: Incorrect "for" attribute in labels of issue relations import
+
+=== [Issues]
+
+* Defect #43192: Done ratio interval in issue context menu does not respect Done Ratio Interval setting
+
+=== [Rails support]
+
+* Patch #43141: Update Rails to 7.2.2.2
+
+=== [Security]
+
+* Defect #42998: Username and password stored in login form
+* Defect #43083: Information disclosure in Two-Factor Authentication
+* Defect #43161: When copying issues, all existing custom values are set to the new issue without sufficient validation
+
+=== [SCM]
+
+* Defect #43002: RepositoriesSubversionControllerTest fails in 5.1-stable due to missing foo.js in test repository
+
+=== [Translations]
+
+* Patch #42971: Italian translation update for 6.0-stable
+
+=== [UI]
+
+* Defect #43004: Watchers list is not properly displayed in Gantt table
+* Defect #43175: Fix some issues with missing or misplaced html tags
+* Patch #43008: Display icon-actions on hover with the same color as links
+* Patch #43196: Improve spacing of checkboxes in CSV export options dialog
+
+== 2025-07-07 v6.0.6
+
+=== [Attachments]
+
+* Defect #42920: Missing icon in attachments upload form
+
+=== [Code cleanup/refactoring]
+
+* Defect #42687: Fix random failures in several system tests with Chrome 133 and later
+* Patch #42422: Use Capybara's assert_current_path in "log_user" steps to wait for page in ApplicationSystemTestCase
+* Patch #42600: Suppress "Change your password" popup for stable system tests
+* Patch #42756: Update tests for rails-dom-testing 2.3.0 whitespace collapsing
+
+=== [Database]
+
+* Defect #42622: Joining both atom_token and api_token on the User model causes an error due to the ambiguous column name "action"
+
+=== [Documentation]
+
+* Defect #42644: Noto Sans fonts are not applied on Wiki syntax help pages
+* Defect #42657: Update documentation links and fix config flag typo
+* Patch #42618: Add missing allowed CSS properties to the CommonMark Markdown help
+
+=== [Email receiving]
+
+* Defect #42962: Mail handler fails to create issues from emails over 4MB on Rack >= 3.1.14
+
+=== [Gems support]
+
+* Defect #42606: RuboCop warning about deprecated `EnsureNode#body` with rubocop-ast >= 1.41
+
+=== [I18n]
+
+* Defect #42815: Limit available locales to those defined by Redmine itself no longer works
+
+=== [Issues list]
+
+* Defect #42807: Progress Bar in issues list has a border above it
+
+=== [Issues workflow]
+
+* Defect #42875: "Page not found" error when saving workflows with many statuses on Rack >= 3.1.14
+
+=== [No category]
+
+* Patch #42688: Run system tests on GitHub CI
+
+=== [Performance]
+
+* Defect #42933: Fix N+1 query issue in Wiki history page when loading authors of  Wiki content versions
+
+=== [SCM]
+
+* Defect #42839: Downloading .js files from the repository browser fails with a 422 error due to ActionController::InvalidCrossOriginRequest
+* Patch #42597: Skip some Mercurial tests when using Mercurial 5.1 or later in Redmine 6.0 or 5.1
+
+=== [Security]
+
+* Patch #42662: Require net-imap gem 0.2.5, 0.3.9, 0.4.20, 0.5.7, or later to address CVE-2025-43857
+
+=== [Text formatting]
+
+* Defect #42332: "Edit this section" button is missing for headings rendered as multiline HTML
+* Defect #42648: Wiki/CommonMark: Broken references for multiple footnote usage
+
+=== [Translations]
+
+* Patch #42739: Persian translate update for 6.0-stable
+* Patch #42754: Swedish translation update for 6.0-stable
+
+=== [UI]
+
+* Defect #42640: Query totals overlaps query buttons when an RTL language is used
+* Defect #42654: Text in project jump box is vertically misaligned
+* Defect #42773: Padding in the Preview tab is larger than in the actual rendered content
+* Defect #42786: "Clear" button for custom queries has incorrect styling inside the flyout menu
+* Defect #42797: Loading and waiting icons use legacy icons and overlap filename when attaching files
+* Defect #42953: Replace legacy other download icon with SVG icon
+* Patch #42641: Improve SVG contrast when an item is selected in administration sidebar
+* Patch #42794: Hide irrelevant information when printing
+
+=== [Wiki]
+
+* Defect #42558: JPEG images are not shown in exported PDF files
+
 == 2025-04-20 v6.0.5
 
 === [Administration]

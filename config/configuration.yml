@@ -1,0 +1,5 @@
+# Redmine configuration (see configuration.yml.example for every option)
+default:
+  # Users sign in through Meru and have no Redmine password to re-enter, so
+  # Redmine 7's default of asking for one before admin and account changes is off
+  sudo_mode: false

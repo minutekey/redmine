@@ -21,10 +21,13 @@ class Issue < ApplicationRecord
   include Redmine::SafeAttributes
   include Redmine::Utils::DateCalculation
   include Redmine::I18n
+
   before_validation :default_assign, on: :create
+  before_validation :force_default_value_on_noneditable_custom_fields, on: :create
   before_validation :clear_disabled_fields
   before_save :set_parent_id
   include Redmine::NestedSet::IssueNestedSet
+  include Redmine::Reaction::Reactable
 
   belongs_to :project
   belongs_to :tracker
@@ -57,6 +60,8 @@ class Issue < ApplicationRecord
                             :author_key => :author_id
 
   acts_as_mentionable :attributes => ['description']
+  acts_as_webhookable
+  include Issue::Webhookable
 
   DONE_RATIO_OPTIONS = %w(issue_field issue_status)
 
@@ -99,7 +104,7 @@ class Issue < ApplicationRecord
   scope :assigned_to, (lambda do |arg|
     arg = Array(arg).uniq
     ids = arg.map {|p| p.is_a?(Principal) ? p.id : p}
-    ids += arg.select {|p| p.is_a?(User)}.map(&:group_ids).flatten.uniq
+    ids += arg.grep(User).map(&:group_ids).flatten.uniq
     ids.compact!
     ids.any? ? where(:assigned_to_id => ids) : none
   end)
@@ -163,6 +168,15 @@ class Issue < ApplicationRecord
     end
   end
 
+  # Returns issues found by IDs with preloaded associations
+  def self.find_with_preloads(ids)
+    where(:id => ids).
+      preload(:project, :status, :tracker, :priority,
+              :author, :assigned_to, :relations_to,
+              {:custom_values => :custom_field}).
+      to_a
+  end
+
   # Returns true if usr or current user is allowed to view the issue
   def visible?(usr=nil)
     (usr || User.current).allowed_to?(:view_issues, self.project) do |role, user|
@@ -188,6 +202,11 @@ class Issue < ApplicationRecord
     end
   end
 
+  # Returns true if user or current user is allowed to log time on the issue
+  def time_loggable?(user=User.current)
+    user.allowed_to?(:log_time, project) && (Setting.timelog_accept_closed_issues? || !closed?)
+  end
+
   # Returns true if user or current user is allowed to edit or add notes to the issue
   def editable?(user=User.current)
     attributes_editable?(user) || notes_addable?(user)
@@ -206,7 +225,7 @@ class Issue < ApplicationRecord
 
   # Overrides Redmine::Acts::Attachable::InstanceMethods#attachments_editable?
   def attachments_editable?(user=User.current)
-    attributes_editable?(user)
+    visible?(user) && attributes_editable?(user)
   end
 
   # Returns true if user or current user is allowed to add notes to the issue
@@ -221,7 +240,7 @@ class Issue < ApplicationRecord
 
   # Overrides Redmine::Acts::Attachable::InstanceMethods#attachments_deletable?
   def attachments_deletable?(user=User.current)
-    attributes_editable?(user)
+    visible?(user) && attributes_editable?(user)
   end
 
   def initialize(attributes=nil, *args)
@@ -263,7 +282,7 @@ class Issue < ApplicationRecord
   end
 
   alias :base_reload :reload
-  def reload(*args)
+  def reload(*)
     @workflow_rule_by_attribute = nil
     @assignable_versions = nil
     @relations = nil
@@ -272,7 +291,7 @@ class Issue < ApplicationRecord
     @total_estimated_hours = nil
     @last_updated_by = nil
     @last_notes = nil
-    base_reload(*args)
+    base_reload(*)
   end
 
   # Overrides Redmine::Acts::Customizable::InstanceMethods#available_custom_fields
@@ -301,9 +320,8 @@ class Issue < ApplicationRecord
         "created_on", "updated_on", "status_id", "closed_on"
       )
     self.custom_field_values =
-      issue.custom_field_values.inject({}) do |h, v|
-        h[v.custom_field_id] = v.value
-        h
+      issue.custom_field_values.to_h do |v|
+        [v.custom_field_id, v.value]
       end
     if options[:keep_status]
       self.status = issue.status
@@ -464,7 +482,7 @@ class Issue < ApplicationRecord
   end
 
   # Overrides assign_attributes so that project and tracker get assigned first
-  def assign_attributes(new_attributes, *args)
+  def assign_attributes(new_attributes, *)
     return if new_attributes.nil?
 
     attrs = new_attributes.dup
@@ -475,7 +493,7 @@ class Issue < ApplicationRecord
         send :"#{attr}=", attrs.delete(attr)
       end
     end
-    super(attrs, *args)
+    super(attrs, *)
   end
 
   def attributes=(new_attributes)
@@ -607,8 +625,15 @@ class Issue < ApplicationRecord
     if new_record? && !statuses_allowed.include?(status)
       self.status = statuses_allowed.first || default_status
     end
-    if (u = attrs.delete('assigned_to_id')) && safe_attribute?('assigned_to_id')
-      self.assigned_to_id = u
+    @is_private_specified = true if attrs.key?('is_private')
+    # Use the selected tracker's private default when no value has been specified.
+    if new_record? && tracker&.private_by_default? &&
+         !@is_private_specified && safe_attribute?('is_private', user)
+      attrs['is_private'] = '1'
+    end
+    if attrs.key?('assigned_to_id')
+      assigned_to_id = attrs.delete('assigned_to_id')
+      self.assigned_to_id = assigned_to_id if safe_attribute?('assigned_to_id')
     end
     attrs = delete_unsafe_attributes(attrs, user)
     return if attrs.empty?
@@ -792,14 +817,14 @@ class Issue < ApplicationRecord
       if !valid_parent_project?(@parent_issue)
         errors.add :parent_issue_id, :invalid
       elsif (@parent_issue != parent) && (
-          self.would_reschedule?(@parent_issue) ||
-          @parent_issue.self_and_ancestors.any? do |a|
-            a.relations_from.any? do |r|
-              r.relation_type == IssueRelation::TYPE_PRECEDES &&
-                 r.issue_to.would_reschedule?(self)
-            end
+        self.would_reschedule?(@parent_issue) ||
+        @parent_issue.self_and_ancestors.any? do |a|
+          a.relations_from.any? do |r|
+            r.relation_type == IssueRelation::TYPE_PRECEDES &&
+               r.issue_to.would_reschedule?(self)
           end
-        )
+        end
+      )
         errors.add :parent_issue_id, :invalid
       elsif !closed? && @parent_issue.closed?
         # cannot attach an open issue to a closed parent
@@ -908,10 +933,13 @@ class Issue < ApplicationRecord
   # Returns the journals that are visible to user with their index
   # Used to display the issue history
   def visible_journals_with_index(user=User.current)
+    preloads = [:details, :updated_by]
+    preloads << (Setting.gravatar_enabled? ? {user: :email_address} : :user)
+
     result = journals.
-      preload(:details).
-      preload(:user => :email_address).
-      reorder(:created_on, :id).to_a
+      preload(*preloads).
+      reorder(:created_on, :id).
+      to_a
 
     result.each_with_index {|j, i| j.indice = i + 1}
 
@@ -922,6 +950,9 @@ class Issue < ApplicationRecord
     end
     Journal.preload_journals_details_custom_fields(result)
     result.select! {|journal| journal.notes? || journal.visible_details.any?}
+
+    Journal.preload_reaction_details(result)
+
     result
   end
 
@@ -1165,7 +1196,7 @@ class Issue < ApplicationRecord
       if leaf?
         spent_hours
       else
-        self_and_descendants.joins(:time_entries).sum("#{TimeEntry.table_name}.hours").to_f || 0.0
+        self_and_descendants.joins(:time_entries).sum("#{TimeEntry.table_name}.hours").to_f
       end
   end
 
@@ -1198,11 +1229,7 @@ class Issue < ApplicationRecord
   end
 
   def last_notes
-    if @last_notes
-      @last_notes
-    else
-      journals.visible.where.not(notes: '').reorder(:id => :desc).first.try(:notes)
-    end
+    @last_notes || journals.visible.where.not(notes: '').reorder(:id => :desc).first.try(:notes)
   end
 
   # Preloads relations for a collection of issues
@@ -1681,7 +1708,7 @@ class Issue < ApplicationRecord
     if project
       scope = project.trackers.sorted
       unless user.admin?
-        roles = user.roles_for_project(project).select {|r| r.has_permission?(:add_issues)}
+        roles = user.roles_for_project(project).select {|r| r.allowed_to?(:add_issues, user.oauth_scope)}
         unless roles.any? {|r| r.permissions_all_trackers?(:add_issues)}
           tracker_ids = roles.map {|r| r.permissions_tracker_ids(:add_issues)}.flatten.uniq
           if current_tracker
@@ -1707,7 +1734,7 @@ class Issue < ApplicationRecord
     if user.admin?
       true
     else
-      roles = user.roles_for_project(project).select {|r| r.has_permission?(permission)}
+      roles = user.roles_for_project(project).select {|r| r.allowed_to?(permission, user.oauth_scope)}
       roles.any? do |r|
         r.permissions_all_trackers?(permission) ||
           r.permissions_tracker_ids?(permission, tracker_id)
@@ -1948,6 +1975,8 @@ class Issue < ApplicationRecord
     if current_journal && !attachment.new_record?
       current_journal.journalize_attachment(attachment, :removed)
       current_journal.save
+      # Attachment removal via AJAX saves only the journal, so the usual issue update callback does not fire.
+      Webhook.trigger(event_name('updated'), self) unless saved_changes?
     end
   end
 
@@ -1968,11 +1997,12 @@ class Issue < ApplicationRecord
   end
 
   # Default assignment based on project or category
+  # Default assignees that are no longer assignable are skipped
   def default_assign
     if assigned_to.nil?
-      if category && category.assigned_to
+      if category && category.assigned_to && assignable_users.include?(category.assigned_to)
         self.assigned_to = category.assigned_to
-      elsif project && project.default_assigned_to
+      elsif project && project.default_assigned_to && assignable_users.include?(project.default_assigned_to)
         self.assigned_to = project.default_assigned_to
       end
     end
@@ -2009,7 +2039,7 @@ class Issue < ApplicationRecord
   # Make sure updated_on is updated when adding a note and set updated_on now
   # so we can set closed_on with the same value on closing
   def force_updated_on_change
-    if @current_journal || changed?
+    if changed? || (@current_journal && !@current_journal.notes_and_details_empty?)
       self.updated_on = current_time_from_proper_timezone
       if new_record?
         self.created_on = updated_on
@@ -2070,12 +2100,24 @@ class Issue < ApplicationRecord
   end
 
   def add_auto_watcher
-    if author&.active? &&
-        author.allowed_to?(:add_issue_watchers, project) &&
+    if author.is_a?(User) &&
         author.pref.auto_watch_on?('issue_created') &&
-        self.watcher_user_ids.exclude?(author.id)
+        auto_watcher?(author)
       self.set_watcher(author, true)
     end
+
+    if assigned_to.is_a?(User) &&
+        assigned_to.pref.auto_watch_on?('issue_assigned_to_me') &&
+        auto_watcher?(assigned_to)
+      self.set_watcher(assigned_to, true)
+    end
+  end
+
+  def auto_watcher?(user)
+    user.active? &&
+      user.allowed_to?(:add_issue_watchers, project) &&
+      valid_watcher?(user) &&
+      !watched_by?(user)
   end
 
   def send_notification
@@ -2091,6 +2133,21 @@ class Issue < ApplicationRecord
       end
       self.priority_id ||= IssuePriority.default&.id || IssuePriority.active.first&.id
       self.done_ratio ||= 0
+    end
+  end
+
+  # Forcefully set the default value to any custom field values which are not
+  # editable by the current user when creating a new issue. This may overwrite
+  # existing custom values of a copied issue which are not editable by the
+  # current user.
+  def force_default_value_on_noneditable_custom_fields
+    return unless custom_field_values_changed?
+
+    editable_custom_field_ids = editable_custom_fields(author).map(&:id)
+    custom_field_values.each do |field_value|
+      unless editable_custom_field_ids.include?(field_value.custom_field_id)
+        field_value.value = field_value.custom_field.default_value
+      end
     end
   end
 

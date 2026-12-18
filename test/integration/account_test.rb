@@ -427,12 +427,12 @@ class AccountTest < Redmine::IntegrationTest
           )
         end
       end
-      user = User.order('id desc').first
+      user = User.order(id: :desc).first
       assert_equal User::STATUS_REGISTERED, user.status
       reset!
 
-      # try to use "lost password"
-      assert_no_difference 'ActionMailer::Base.deliveries.size' do
+      # "lost password" sends a new activation email
+      assert_difference 'ActionMailer::Base.deliveries.size' do
         post(
           '/account/lost_password',
           :params => {
@@ -440,18 +440,8 @@ class AccountTest < Redmine::IntegrationTest
           }
         )
       end
-      assert_redirected_to '/account/lost_password'
-      follow_redirect!
-      assert_response :success
-      assert_select 'div.flash', :text => /new activation email/
-      assert_select 'div.flash a[href="/account/activation_email"]'
-
-      # request a new action activation email
-      assert_difference 'ActionMailer::Base.deliveries.size' do
-        get '/account/activation_email'
-      end
       assert_redirected_to '/login'
-      token = Token.order('id desc').first
+      token = Token.order(id: :desc).first
       activation_path = "/account/activate?token=#{token.value}"
       assert_include activation_path, mail_body(ActionMailer::Base.deliveries.last)
 

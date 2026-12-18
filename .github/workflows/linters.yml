@@ -1,18 +1,16 @@
 name: Lint
 
-# Disable
-if: ${{ false }}
-
+# Disabled: runs only when started by hand from the Actions tab
 on:
-  push:
+  workflow_dispatch:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -24,14 +22,14 @@ jobs:
         run: bundle exec rubocop --parallel
 
   stylelint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v6
         with:
           node-version: '20'
 
@@ -42,11 +40,11 @@ jobs:
         run: npx stylelint "app/assets/stylesheets/**/*.css"
 
   bundle-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1

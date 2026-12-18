@@ -89,6 +89,7 @@ class CustomField < ApplicationRecord
     'position',
     'searchable',
     'default_value',
+    'default_value_mode',
     'editable',
     'visible',
     'multiple',
@@ -101,7 +102,8 @@ class CustomField < ApplicationRecord
     'version_status',
     'extensions_allowed',
     'full_width_layout',
-    'thousands_delimiter'
+    'thousands_delimiter',
+    'ratio_interval'
   )
 
   def copy_from(arg, options={})
@@ -126,6 +128,16 @@ class CustomField < ApplicationRecord
 
   def format
     @format ||= Redmine::FieldFormat.find(field_format)
+  end
+
+  def default_value
+    if field_format == 'date' && default_value_mode == 'date_offset' && self[:default_value].present?
+      (User.current.today + Integer(self[:default_value], 10)).to_s
+    else
+      self[:default_value]
+    end
+  rescue ArgumentError
+    self[:default_value]
   end
 
   def field_format=(arg)
@@ -157,11 +169,22 @@ class CustomField < ApplicationRecord
       end
     end
 
-    if default_value.present?
-      validate_field_value(default_value).each do |message|
+    if field_format == 'date' && default_value_mode == 'date_offset'
+      validate_date_default_value_offset
+    elsif self[:default_value].present? && errors[:regexp].blank?
+      validate_field_value(self[:default_value]).each do |message|
         errors.add :default_value, message
       end
     end
+  end
+
+  def validate_date_default_value_offset
+    value = self[:default_value].to_s.strip
+    return if value.blank?
+
+    Integer(value, 10)
+  rescue ArgumentError
+    errors.add :default_value, :not_a_number
   end
 
   def possible_custom_value_options(custom_value)
@@ -335,12 +358,12 @@ class CustomField < ApplicationRecord
     args.include?(field_format)
   end
 
-  def self.human_attribute_name(attribute_key_name, *args)
+  def self.human_attribute_name(attribute_key_name, *)
     attr_name = attribute_key_name.to_s
     if attr_name == 'url_pattern'
       attr_name = "url"
     end
-    super(attr_name, *args)
+    super(attr_name, *)
   end
 
   def css_classes

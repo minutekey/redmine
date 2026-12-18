@@ -31,6 +31,24 @@ class IssueTest < ActiveSupport::TestCase
     User.current = nil
   end
 
+  def test_find_with_preloads
+    issues = Issue.find_with_preloads([1, 2])
+    assert_equal 2, issues.size
+    issues.each do |issue|
+      assert issue.association(:project).loaded?
+      assert issue.association(:status).loaded?
+      assert issue.association(:tracker).loaded?
+      assert issue.association(:priority).loaded?
+      assert issue.association(:author).loaded?
+      assert issue.association(:assigned_to).loaded?
+      assert issue.association(:relations_to).loaded?
+      assert issue.association(:custom_values).loaded?
+      issue.custom_values.each do |cv|
+        assert cv.association(:custom_field).loaded?
+      end
+    end
+  end
+
   def test_initialize
     issue = Issue.new
 
@@ -178,7 +196,7 @@ class IssueTest < ActiveSupport::TestCase
       assert Issue.new(:project_id => 2, :tracker_id => 1, :author_id => 1,
                        :subject => 'Group assignment',
                        :assigned_to_id => 11).save
-      issue = Issue.order('id DESC').first
+      issue = Issue.order(id: :desc).first
       assert_kind_of Group, issue.assigned_to
       assert_equal Group.find(11), issue.assigned_to
     end
@@ -579,6 +597,27 @@ class IssueTest < ActiveSupport::TestCase
     assert_equal false, issue.attributes_editable?(User.find_by_login('dlopper'))
   end
 
+  def test_tracker_permissions_should_respect_oauth_scope
+    issue = Issue.find(1)
+    user = User.find_by_login('jsmith')
+
+    user.oauth_scope = [:view_issues]
+    assert_equal false, issue.attributes_editable?(user)
+    assert_equal false, issue.notes_addable?(user)
+    assert_equal false, issue.deletable?(user)
+    assert_equal false, issue.attachments_addable?(user)
+    assert_equal false, issue.attachments_editable?(user)
+    assert_equal false, issue.attachments_deletable?(user)
+
+    user.oauth_scope = [:view_issues, :edit_issues, :add_issue_notes, :delete_issues]
+    assert_equal true, issue.attributes_editable?(user)
+    assert_equal true, issue.notes_addable?(user)
+    assert_equal true, issue.deletable?(user)
+    assert_equal true, issue.attachments_addable?(user)
+    assert_equal true, issue.attachments_editable?(user)
+    assert_equal true, issue.attachments_deletable?(user)
+  end
+
   def test_errors_full_messages_should_include_custom_fields_errors
     field = IssueCustomField.find_by_name('Database')
 
@@ -665,6 +704,23 @@ class IssueTest < ActiveSupport::TestCase
     assert_equal user, issue.assigned_to
   end
 
+  def test_default_assigned_to_based_on_category_should_skip_non_assignable_user
+    category = IssueCategory.create!(:project_id => 1, :name => 'With default assignee', :assigned_to_id => 3)
+    Project.find(1).update!(:default_assigned_to_id => 2)
+    User.find(3).lock!
+
+    issue = Issue.generate!(:project_id => 1, :category_id => category.id)
+    assert_equal User.find(2), issue.assigned_to
+  end
+
+  def test_default_assigned_to_based_on_project_should_skip_non_assignable_user
+    Project.find(1).update!(:default_assigned_to_id => 3)
+    Role.find(2).update!(:assignable => false)
+
+    issue = Issue.generate!(:project_id => 1)
+    assert_nil issue.assigned_to
+  end
+
   def test_default_assigned_to_with_required_assignee_should_validate
     category = IssueCategory.create!(:project_id => 1, :name => 'With default assignee', :assigned_to_id => 3)
     Issue.any_instance.stubs(:required_attribute_names).returns(['assigned_to_id'])
@@ -748,7 +804,7 @@ class IssueTest < ActiveSupport::TestCase
       issue.save!
       assert_nil issue.due_date
     end
-    journal = Journal.order('id DESC').first
+    journal = Journal.order(id: :desc).first
     details = journal.details.select {|d| d.prop_key == 'due_date'}
     assert_equal 1, details.count
   end
@@ -758,7 +814,7 @@ class IssueTest < ActiveSupport::TestCase
     issue.custom_field_values = {'2' => 'Foo'}
     issue.save!
 
-    issue = Issue.order('id desc').first
+    issue = Issue.order(id: :desc).first
     assert_equal 'Foo', issue.custom_field_value(2)
 
     issue.custom_field_values = {'2' => 'Bar'}
@@ -1575,6 +1631,19 @@ class IssueTest < ActiveSupport::TestCase
     assert_equal 'relation', j.details[0].property
   end
 
+  def test_copy_should_only_copy_editable_custom_fields
+    cf = CustomField.find 1
+    cf.roles << Role.find(1)
+    cf.visible = false
+    cf.save!
+
+    User.current = User.find(3)
+    issue = Issue.new.copy_from(Issue.find(3))
+
+    assert issue.save
+    assert_equal '', issue.custom_field_value(1)
+  end
+
   def test_should_not_call_after_project_change_on_creation
     issue = Issue.new(:project_id => 1, :tracker_id => 1, :status_id => 1,
                       :subject => 'Test', :author_id => 1)
@@ -1608,6 +1677,19 @@ class IssueTest < ActiveSupport::TestCase
     issue.reload
 
     assert_not_equal updated_on_was, issue.updated_on
+  end
+
+  def test_adding_journal_with_notes_and_details_empty_should_not_update_timestamp
+    issue = Issue.find(1)
+    updated_on_was = issue.updated_on
+
+    issue.init_journal(User.first)
+    assert_no_difference 'Journal.count' do
+      assert issue.save
+    end
+    issue.reload
+
+    assert_equal updated_on_was, issue.updated_on
   end
 
   def test_should_close_duplicates
@@ -1875,6 +1957,17 @@ class IssueTest < ActiveSupport::TestCase
     User.add_to_project(user, Project.find(1), [role1, role2])
 
     assert_equal [1, 3], Issue.new(:project => Project.find(1)).allowed_target_trackers(user).ids.sort
+  end
+
+  def test_allowed_target_trackers_should_respect_oauth_scope
+    user = User.find(2)
+    issue = Issue.find(1)
+
+    user.oauth_scope = [:view_issues, :edit_issues]
+    assert_equal [1], issue.allowed_target_trackers(user).ids
+
+    user.oauth_scope = [:view_issues, :edit_issues, :add_issues]
+    assert_equal [1, 2, 3], issue.allowed_target_trackers(user).ids.sort
   end
 
   def test_allowed_target_trackers_without_project_should_be_empty
@@ -2821,7 +2914,7 @@ class IssueTest < ActiveSupport::TestCase
       end
     end
 
-    detail = JournalDetail.order('id DESC').first
+    detail = JournalDetail.order(id: :desc).first
     assert_equal i, detail.journal.journalized
     assert_equal 'attr', detail.property
     assert_equal 'description', detail.prop_key
@@ -3545,6 +3638,82 @@ class IssueTest < ActiveSupport::TestCase
     end
   end
 
+  def test_create_should_add_assignee_as_watcher
+    user = User.first
+    user.pref.auto_watch_on = []
+    user.pref.save
+    assignee = User.find(2)
+    assignee.pref.auto_watch_on = ['issue_assigned_to_me']
+    assignee.pref.save
+
+    issue = Issue.new(:project_id => 1, :tracker_id => 1, :author_id => user.id, :assigned_to => assignee, :subject => 'test_create_should_add_assignee_as_watcher')
+
+    assert_difference 'Watcher.count', 1 do
+      assert_equal true, issue.save
+    end
+    assert issue.watched_by?(assignee)
+  end
+
+  def test_create_should_not_add_assignee_as_watcher_without_preference
+    user = User.first
+    user.pref.auto_watch_on = []
+    user.pref.save
+    assignee = User.find(2)
+    assignee.pref.auto_watch_on = []
+    assignee.pref.save
+
+    issue = Issue.new(:project_id => 1, :tracker_id => 1, :author_id => user.id, :assigned_to => assignee, :subject => 'test_create_should_not_add_assignee_as_watcher')
+
+    assert_no_difference 'Watcher.count' do
+      assert_equal true, issue.save
+    end
+  end
+
+  def test_create_should_add_assignee_watcher_only_once_when_author_is_assignee
+    user = User.first
+    user.pref.auto_watch_on = %w[issue_created issue_assigned_to_me]
+    user.pref.save
+
+    issue = Issue.new(:project_id => 1, :tracker_id => 1, :author_id => user.id, :assigned_to => user, :subject => 'test_create_should_add_assignee_watcher_only_once')
+
+    assert_difference 'Watcher.count', 1 do
+      assert_equal true, issue.save
+    end
+  end
+
+  def test_create_should_not_add_assignee_as_watcher_without_add_issue_watchers_permission
+    Role.find(1).remove_permission!(:add_issue_watchers)
+    user = User.first
+    user.pref.auto_watch_on = []
+    user.pref.save
+    assignee = User.find(2)
+    assignee.pref.auto_watch_on = ['issue_assigned_to_me']
+    assignee.pref.save
+
+    issue = Issue.new(:project_id => 1, :tracker_id => 1, :author_id => user.id, :assigned_to => assignee, :subject => 'test_create_should_not_add_assignee_as_watcher')
+
+    assert_no_difference 'Watcher.count' do
+      assert_equal true, issue.save
+    end
+  end
+
+  def test_create_should_keep_assignee_as_watcher_after_reassignment
+    user = User.first
+    user.pref.auto_watch_on = []
+    user.pref.save
+    assignee = User.find(2)
+    assignee.pref.auto_watch_on = ['issue_assigned_to_me']
+    assignee.pref.save
+
+    issue = Issue.create!(:project_id => 1, :tracker_id => 1, :author_id => user.id, :assigned_to => assignee, :subject => 'test_create_should_keep_assignee_as_watcher')
+    issue.reload
+    issue.init_journal(user)
+    issue.assigned_to = User.find(3)
+    issue.save!
+
+    assert issue.reload.watched_by?(assignee)
+  end
+
   def test_change_of_project_parent_should_update_shared_versions_with_derived_priorities
     with_settings('parent_issue_priority' => 'derived') do
       parent = Project.find 1
@@ -3614,5 +3783,27 @@ class IssueTest < ActiveSupport::TestCase
   def test_like_should_tokenize
     r = Issue.like('issue today')
     assert_include Issue.find(7), r
+  end
+
+  def test_attachments_editable_should_check_issue_visibility
+    # private issue
+    i = Issue.find(14)
+
+    # user jsmith has permission to view issue
+    assert i.attachments_editable?(User.find(2))
+
+    # user dlopper does not have permission to view issue
+    assert_not i.attachments_editable?(User.find(3))
+  end
+
+  def test_attachments_deletable_should_check_issue_visibility
+    # private issue
+    i = Issue.find(14)
+
+    # user jsmith has permission to view issue
+    assert i.attachments_deletable?(User.find(2))
+
+    # user dlopper does not have permission to view issue
+    assert_not i.attachments_deletable?(User.find(3))
   end
 end

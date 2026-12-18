@@ -21,7 +21,7 @@ require_relative '../../test_helper'
 
 class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
   test "GET /users.xml should return users" do
-    users = User.active.order('login')
+    users = User.active.order(:login)
     users.last.update(twofa_scheme: 'totp')
     Redmine::Configuration.with 'avatar_server_url' => 'https://gravatar.com' do
       with_settings :gravatar_enabled => '1', :gravatar_default => 'mm' do
@@ -53,7 +53,7 @@ class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
   end
 
   test "GET /users.json should return users" do
-    users = User.active.order('login')
+    users = User.active.order(:login)
     users.last.update(twofa_scheme: 'totp')
     get '/users.json', :headers => credentials('admin')
 
@@ -62,7 +62,7 @@ class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
     json = ActiveSupport::JSON.decode(response.body)
     assert json.key?('users')
 
-    users = User.active.order('login')
+    users = User.active.order(:login)
     assert_equal users.size, json['users'].size
 
     json['users'].zip(users) do |user_json, user|
@@ -343,7 +343,7 @@ class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
         :headers => credentials('admin'))
     end
 
-    user = User.order('id DESC').first
+    user = User.order(id: :desc).first
     assert_equal 'foo', user.login
     assert_equal 'Firstname', user.firstname
     assert_equal 'Lastname', user.lastname
@@ -370,7 +370,7 @@ class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
         :headers => credentials('admin'))
     end
 
-    user = User.order('id DESC').first
+    user = User.order(id: :desc).first
     assert user.hashed_password.present?
   end
 
@@ -388,7 +388,7 @@ class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
         :headers => credentials('admin'))
     end
 
-    user = User.order('id DESC').first
+    user = User.order(id: :desc).first
     assert_equal 'foo', user.login
     assert_equal 'Firstname', user.firstname
     assert_equal 'Lastname', user.lastname
@@ -486,6 +486,19 @@ class Redmine::ApiTest::UsersTest < Redmine::ApiTest::Base
 
     assert_response :no_content
     assert_equal '', @response.body
+  end
+
+  test "PUT /users/:id.json by an admin changing their own mail should not generate a session token" do
+    Token.create!(:user_id => 1, :action => 'session')
+
+    put(
+      '/users/1.json',
+      :params => {:user => {:mail => 'newadmin@somenet.foo'}},
+      :headers => credentials('admin'))
+    assert_response :no_content
+
+    assert_equal 'newadmin@somenet.foo', User.find(1).mail
+    assert_empty Token.where(:user_id => 1, :action => 'session')
   end
 
   test "PUT /users/:id.xml with invalid parameters" do

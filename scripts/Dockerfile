@@ -1,4 +1,4 @@
-FROM redmine:6.1.6
+FROM redmine:7.0.4
 
 ENV WEB_CONCURRENCY=2
 
@@ -38,8 +38,7 @@ RUN echo "production:" > config/database.yml && \
     echo "  adapter: sqlite3" >> config/database.yml && \
     echo "  database: db/redmine.sqlite3" >> config/database.yml
 
-RUN bundle install
-RUN bundle install --with development
+RUN bundle config set --local without test && bundle install
 RUN bundle exec rake generate_secret_token
 RUN RAILS_ENV=production bundle exec rake db:create db:migrate redmine:plugins
 

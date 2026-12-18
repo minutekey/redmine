@@ -26,6 +26,7 @@ class Redmine::ConfigurationTest < ActiveSupport::TestCase
 
   def test_empty
     assert_kind_of Hash, load_conf('empty.yml', 'test')
+    assert_equal true, @conf['sudo_mode']
   end
 
   def test_default
@@ -48,6 +49,16 @@ class Redmine::ConfigurationTest < ActiveSupport::TestCase
     assert_equal 'foo', @conf['somesetting']
     @conf.with 'somesetting' => 'bar' do
       assert_equal 'bar', @conf['somesetting']
+    end
+    assert_equal 'foo', @conf['somesetting']
+  end
+
+  def test_with_should_restore_settings_if_the_block_raises
+    load_conf('default.yml', 'test')
+    assert_raise RuntimeError do
+      @conf.with 'somesetting' => 'bar' do
+        raise 'error'
+      end
     end
     assert_equal 'foo', @conf['somesetting']
   end

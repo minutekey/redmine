@@ -80,10 +80,10 @@ module ProjectsHelper
       classes += %w(icon icon-bookmarked-project) if bookmarked_project_ids.include?(project.id)
 
       s = link_to_project(project, {}, :class => classes.uniq.join(' '))
-      s << sprite_icon('user', l(:label_my_projects), icon_only: true) if User.current.member_of?(project)
-      s << sprite_icon('bookmarked', l(:label_my_bookmarks), icon_only: true) if bookmarked_project_ids.include?(project.id)
+      s << tag.span(sprite_icon('user', l(:label_my_projects), icon_only: true), class: 'icon-only icon-user my-project') if User.current.member_of?(project)
+      s << tag.span(sprite_icon('bookmarked', l(:label_my_bookmarks), icon_only: true), class: 'icon-only icon-bookmarked-project') if bookmarked_project_ids.include?(project.id)
       if project.description.present?
-        s << content_tag('div', textilizable(project.short_description, :project => project), :class => 'wiki description')
+        s << content_tag('div', textilizable(project, :short_description, :project => project), :class => 'wiki description')
       end
       s
     end
@@ -149,19 +149,19 @@ module ProjectsHelper
       project.rolled_up_trackers(false).visible.each do |tracker|
         api.tracker(:id => tracker.id, :name => tracker.name)
       end
-    end if include_in_api_response?('trackers')
+    end if include_in_api_response?('trackers') && User.current.allowed_to?(:view_issues, project)
 
     api.array :issue_categories do
       project.issue_categories.each do |category|
         api.issue_category(:id => category.id, :name => category.name)
       end
-    end if include_in_api_response?('issue_categories')
+    end if include_in_api_response?('issue_categories') && User.current.allowed_to?(:view_issues, project)
 
     api.array :time_entry_activities do
       project.activities.each do |activity|
         api.time_entry_activity(:id => activity.id, :name => activity.name)
       end
-    end if include_in_api_response?('time_entry_activities')
+    end if include_in_api_response?('time_entry_activities') && User.current.allowed_to?(:view_time_entries, project)
 
     api.array :enabled_modules do
       project.enabled_modules.each do |enabled_module|
@@ -173,7 +173,7 @@ module ProjectsHelper
       project.all_issue_custom_fields.each do |custom_field|
         api.custom_field(:id => custom_field.id, :name => custom_field.name)
       end
-    end if include_in_api_response?('issue_custom_fields')
+    end if include_in_api_response?('issue_custom_fields') && User.current.allowed_to?(:view_issues, project)
   end
 
   def bookmark_link(project, user = User.current)

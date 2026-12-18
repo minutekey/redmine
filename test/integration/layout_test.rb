@@ -48,7 +48,7 @@ class LayoutTest < Redmine::IntegrationTest
   def test_top_menu_and_search_visible_when_login_not_required
     with_settings :login_required => '0' do
       get '/'
-      assert_select "#top-menu > ul"
+      assert_select "#top-menu .top-menu__links > ul"
       assert_select "#quick-search"
     end
   end
@@ -57,7 +57,7 @@ class LayoutTest < Redmine::IntegrationTest
     Role.anonymous.add_permission! :add_issues
 
     get '/projects/ecookbook/issues/new'
-    assert_select "head script:match('src',?)", %r{/assets/jstoolbar/jstoolbar-\w+.js}
+    assert_select "head script:match('src',?)", %r{/assets/jstoolbar/jstoolbar-[0-9a-f]+.js}
     assert_include "var userHlLanguages = #{UserPreference::DEFAULT_TOOLBAR_LANGUAGE_OPTIONS.to_json};", response.body
   end
 

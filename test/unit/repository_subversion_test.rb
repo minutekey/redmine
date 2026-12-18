@@ -35,14 +35,19 @@ class RepositorySubversionTest < ActiveSupport::TestCase
 
   def test_invalid_url
     set_language_if_valid 'en'
-    ['invalid', 'http://', 'svn://', 'svn+ssh://', 'file://'].each do |url|
+    invalid_urls = [
+      'invalid', 'http://', 'svn://', 'svn+ssh://', 'file://',
+      "http://valid\nfoo",
+      "svn://valid\r\nbar"
+    ]
+    invalid_urls.each do |url|
       repo =
         Repository::Subversion.new(
           :project      => @project,
           :identifier   => 'test',
           :url => url
         )
-      assert !repo.save
+      assert !repo.save, "expected #{url.inspect} to be rejected"
       assert_equal ["is invalid"], repo.errors[:url]
     end
   end
@@ -90,6 +95,16 @@ class RepositorySubversionTest < ActiveSupport::TestCase
       repo.url = 'file:///svnpath/subproject1.foo'
       assert repo.valid?
     end
+  end
+
+  def test_relative_path_should_handle_percent_encoded_root_url
+    repository =
+      Repository::Subversion.new(
+        :project => @project,
+        :url => 'file:///svn/repo with spaces/trunk',
+        :root_url => 'file:///svn/repo%20with%20spaces'
+      )
+    assert_equal '/dir/file.txt', repository.relative_path('/trunk/dir/file.txt')
   end
 
   if repository_configured?('subversion')

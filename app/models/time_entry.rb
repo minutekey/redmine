@@ -46,6 +46,7 @@ class TimeEntry < ApplicationRecord
   acts_as_activity_provider :timestamp => "#{table_name}.created_on",
                             :author_key => :user_id,
                             :scope => proc {joins(:project).preload(:project)}
+  acts_as_webhookable
 
   validates_presence_of :author_id, :user_id, :activity_id, :project_id, :hours, :spent_on
   validates_presence_of :issue_id, :if => lambda {Setting.timelog_required_fields.include?('issue_id')}
@@ -78,6 +79,10 @@ class TimeEntry < ApplicationRecord
                   'issue_id', 'activity_id', 'spent_on',
                   'custom_field_values', 'custom_fields'
 
+  def webhook_payload_api_template
+    "app/views/timelog/show.api.rsb"
+  end
+
   # Returns a SQL conditions string used to find all time entries visible by the specified user
   def self.visible_condition(user, options={})
     Project.allowed_to_condition(user, :view_time_entries, options) do |role, user|
@@ -89,6 +94,13 @@ class TimeEntry < ApplicationRecord
         '1=0'
       end
     end
+  end
+
+  # Returns time entries found by IDs with preloaded associations
+  def self.find_with_preloads(ids)
+    where(:id => ids).
+      preload(:project => :time_entry_activities).
+      preload(:user).to_a
   end
 
   # Returns true if user or current user is allowed to view the time entry
@@ -114,6 +126,7 @@ class TimeEntry < ApplicationRecord
 
   def safe_attributes=(attrs, user=User.current)
     if attrs
+      previous_custom_field_values = custom_field_values.map(&:dup)
       attrs = super(attrs)
       if issue_id_changed? && issue
         if issue.visible?(user) && user.allowed_to?(:log_time, issue.project)
@@ -132,16 +145,25 @@ class TimeEntry < ApplicationRecord
           @invalid_issue_id = issue_id
         end
       end
+      if project_id_changed? && project && !user.allowed_to?(:log_time, project)
+        @invalid_project_id = project_id
+      else
+        @invalid_project_id = nil
+      end
       if user_id_changed? && user_id != author_id && !user.allowed_to?(:log_time_for_other_users, project)
         @invalid_user_id = user_id
       else
         @invalid_user_id = nil
       end
 
-      # Delete assigned custom fields not visible by the user
-      editable_custom_field_ids = editable_custom_field_values(user).map {|v| v.custom_field_id.to_s}
-      self.custom_field_values.delete_if do |c|
-        !editable_custom_field_ids.include?(c.custom_field.id.to_s)
+      # Restore custom field values not visible by the user
+      editable_custom_field_ids = editable_custom_field_values(user).map(&:custom_field_id)
+      custom_field_values.map!.with_index do |custom_field_value, i|
+        if editable_custom_field_ids.include?(custom_field_value.custom_field_id)
+          custom_field_value
+        else
+          previous_custom_field_values[i]
+        end
       end
     end
 
@@ -173,7 +195,7 @@ class TimeEntry < ApplicationRecord
         end
       end
     end
-    errors.add :project_id, :invalid if project.nil?
+    errors.add :project_id, :invalid if project.nil? || @invalid_project_id
     if @invalid_user_id || (user_id_changed? && user_id != author_id && !self.assignable_users.map(&:id).include?(user_id))
       errors.add :user_id, :invalid
     end
@@ -181,6 +203,9 @@ class TimeEntry < ApplicationRecord
     errors.add :activity_id, :inclusion if activity_id_changed? && project && !project.activities.include?(activity)
     if spent_on && spent_on_changed? && user
       errors.add :base, I18n.t(:error_spent_on_future_date) if !Setting.timelog_accept_future_dates? && (spent_on > user.today)
+    end
+    if !Setting.timelog_accept_closed_issues? && issue&.closed? && issue.was_closed?
+      errors.add :base, I18n.t(:error_spent_on_closed_issue)
     end
   end
 
@@ -237,11 +262,25 @@ class TimeEntry < ApplicationRecord
     end
   end
 
+  # Overrides Redmine::Acts::Customizable::InstanceMethods#validate_custom_field_values
+  # so that custom values that are not editable are not validated (eg. a custom field that
+  # is marked as required should not trigger a validation error if the user is not allowed
+  # to edit this field).
+  def validate_custom_field_values
+    user = User.current
+    if new_record? || custom_field_values_changed?
+      editable_custom_field_values(user).each(&:validate_value)
+    end
+  end
+
   def assignable_users
     users = []
     if project
-      users = project.members.active.preload(:user)
-      users = users.map(&:user).select{|u| u.allowed_to?(:log_time, project)}
+      user_ids =
+        project.members.active.preload(:roles).filter_map do |m|
+          m.roles.any? {|role| role.allowed_to?(:log_time)} ? m.user_id : nil
+        end.uniq
+      users = User.where(:id => user_ids).sorted.to_a
     end
     users << User.current if User.current.logged? && !users.include?(User.current)
     users
